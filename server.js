@@ -1,0 +1,263 @@
+const express = require('express');
+const http = require('http');
+const https = require('https');
+const { Server } = require('socket.io');
+const path = require('path');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: "*" }
+});
+
+app.use(express.json());
+
+const PORT = process.env.PORT || 3000;
+
+// ✅ CREDENCIALES DE JSONBIN.IO CONFIGURADAS
+const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
+const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
+
+let bookings = {};
+let customCatalog = null;
+let pausedDays = [];
+let bankInfo = null;
+let isLoaded = false;
+
+// Helper HTTPS compatible con cualquier versión de Node.js en Render
+function jsonBinRequest(method, endpointPath, bodyData = null) {
+  return new Promise((resolve, reject) => {
+    const payload = bodyData ? JSON.stringify(bodyData) : null;
+    const headers = {
+      'X-Master-Key': JSONBIN_API_KEY
+    };
+    if (payload) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = https.request({
+      hostname: 'api.jsonbin.io',
+      path: endpointPath,
+      method: method,
+      headers: headers
+    }, (res) => {
+      let raw = '';
+      res.on('data', chunk => { raw += chunk; });
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(raw));
+        } catch (e) {
+          reject(new Error('Respuesta inválida de JSONBin'));
+        }
+      });
+    });
+
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+// Función para leer los datos guardados en la nube al despertar Render
+async function loadFromCloud() {
+  try {
+    const data = await jsonBinRequest('GET', `/v3/b/${JSONBIN_BIN_ID}/latest`);
+    if (data && data.record) {
+      bookings = data.record.bookings || {};
+      customCatalog = data.record.catalog || null;
+      pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
+      bankInfo = data.record.bankInfo || null;
+      console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
+    } else {
+      console.warn("⚠️ Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
+    }
+  } catch (err) {
+    console.error("❌ Error al cargar de JSONBin:", err.message);
+  } finally {
+    isLoaded = true;
+  }
+}
+
+// Función para guardar cualquier cambio en la nube esperando confirmación real
+async function saveToCloud() {
+  try {
+    const res = await jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
+      bookings: bookings,
+      catalog: customCatalog,
+      pausedDays: pausedDays,
+      bankInfo: bankInfo
+    });
+    if (res && res.record) {
+      console.log("☁️ Cambios respaldados en JSONBin con éxito");
+    } else {
+      console.error("⚠️ JSONBin no confirmó el guardado:", JSON.stringify(res));
+    }
+  } catch (err) {
+    console.error("❌ Error al guardar en JSONBin:", err.message);
+  }
+}
+
+// Ruta ligera para mantener despierto Render con UptimeRobot / Cron-job
+app.get('/ping', (req, res) => {
+  res.status(200).send('OK');
+});
+
+// Servir la página web HTML
+app.use(express.static(__dirname));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+// Ruta HTTP para obtener el estado actual al instante
+app.get('/api/state', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.json({
+    bookings,
+    catalog: customCatalog,
+    pausedDays,
+    bankInfo
+  });
+});
+
+// Ruta HTTP atómica para reservar cita al instante
+app.post('/api/book', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot } = req.body || {};
+
+  if (!dateRaw || !timeSlot) {
+    return res.status(400).json({ error: 'Datos de cita incompletos.' });
+  }
+
+  if (pausedDays.includes(dateRaw)) {
+    return res.status(409).json({ error: 'Este día se encuentra cerrado por la barbería.' });
+  }
+
+  if (!bookings[dateRaw]) {
+    bookings[dateRaw] = [];
+  }
+
+  if (bookings[dateRaw].includes(timeSlot)) {
+    return res.status(409).json({ error: 'Otro cliente acaba de reservar este horario.' });
+  }
+
+  bookings[dateRaw].push(timeSlot);
+  io.emit('bookingUpdated', { dateRaw, timeSlot });
+  await saveToCloud();
+
+  return res.json({ success: true, bookings });
+});
+
+// Ruta HTTP para cancelar y liberar horario al instante
+app.post('/api/cancel', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot } = req.body || {};
+  if (dateRaw && timeSlot && bookings[dateRaw]) {
+    bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
+    io.emit('bookingCancelled', { dateRaw, timeSlot });
+    await saveToCloud();
+  }
+  return res.json({ success: true, bookings });
+});
+
+// Ruta HTTP para guardar configuración del dueño
+app.post('/api/admin/save', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { catalog, pausedDays: newPaused, bankInfo: newBank } = req.body || {};
+
+  if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
+    customCatalog = catalog;
+    io.emit('catalogUpdated', customCatalog);
+  }
+  if (Array.isArray(newPaused)) {
+    pausedDays = newPaused;
+    io.emit('pausedDaysUpdated', pausedDays);
+  }
+  if (newBank && typeof newBank === 'object') {
+    bankInfo = newBank;
+    io.emit('bankInfoUpdated', bankInfo);
+  }
+
+  await saveToCloud();
+  return res.json({ success: true });
+});
+
+// Manejo de conexiones en tiempo real
+io.on('connection', async (socket) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+
+  socket.emit('initBookings', bookings);
+  socket.emit('pausedDaysUpdated', pausedDays);
+  if (customCatalog) {
+    socket.emit('catalogUpdated', customCatalog);
+  }
+  if (bankInfo) {
+    socket.emit('bankInfoUpdated', bankInfo);
+  }
+
+  socket.on('newBooking', async (data) => {
+    const { dateRaw, timeSlot } = data;
+    if (dateRaw && timeSlot && !pausedDays.includes(dateRaw)) {
+      if (!bookings[dateRaw]) {
+        bookings[dateRaw] = [];
+      }
+      if (!bookings[dateRaw].includes(timeSlot)) {
+        bookings[dateRaw].push(timeSlot);
+        io.emit('bookingUpdated', { dateRaw, timeSlot });
+        await saveToCloud();
+      }
+    }
+  });
+
+  socket.on('cancelBooking', async (data) => {
+    const { dateRaw, timeSlot } = data;
+    if (dateRaw && timeSlot && bookings[dateRaw]) {
+      bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
+      io.emit('bookingCancelled', { dateRaw, timeSlot });
+      await saveToCloud();
+    }
+  });
+
+  socket.on('updateCatalog', async (catalog) => {
+    if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
+      customCatalog = catalog;
+      io.emit('catalogUpdated', customCatalog);
+      await saveToCloud();
+    }
+  });
+
+  socket.on('updatePausedDays', async (newPausedDays) => {
+    if (Array.isArray(newPausedDays)) {
+      pausedDays = newPausedDays;
+      io.emit('pausedDaysUpdated', pausedDays);
+      await saveToCloud();
+    }
+  });
+
+  socket.on('updateBankInfo', async (newBankInfo) => {
+    if (newBankInfo && typeof newBankInfo === 'object') {
+      bankInfo = newBankInfo;
+      io.emit('bankInfoUpdated', bankInfo);
+      await saveToCloud();
+    }
+  });
+});
+
+// Arrancar servidor cargando primero la memoria en la nube
+loadFromCloud().then(() => {
+  server.listen(PORT, () => {
+    console.log(`Servidor activo en el puerto ${PORT}`);
+  });
+});
