@@ -1,5 +1,3 @@
-
-
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -20,6 +18,8 @@ const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
 
 let bookings = {};
 let customCatalog = null;
+let pausedDays = [];
+let bankInfo = null;
 
 // Función para leer los datos guardados en la nube al despertar Render
 async function loadFromCloud() {
@@ -31,6 +31,8 @@ async function loadFromCloud() {
     if (data && data.record) {
       bookings = data.record.bookings || {};
       customCatalog = data.record.catalog || null;
+      pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
+      bankInfo = data.record.bankInfo || null;
       console.log("✅ Datos cargados desde JSONBin correctamente");
     }
   } catch (err) {
@@ -49,7 +51,9 @@ async function saveToCloud() {
       },
       body: JSON.stringify({
         bookings: bookings,
-        catalog: customCatalog
+        catalog: customCatalog,
+        pausedDays: pausedDays,
+        bankInfo: bankInfo
       })
     });
     console.log("☁️ Cambios respaldados en la nube");
@@ -63,16 +67,20 @@ app.use(express.static(__dirname));
 
 // Manejo de conexiones en tiempo real
 io.on('connection', (socket) => {
-  // Enviar citas existentes y catálogo actualizado al cliente que entra
+  // Enviar citas existentes, catálogo, días pausados y datos bancarios al cliente que entra
   socket.emit('initBookings', bookings);
+  socket.emit('pausedDaysUpdated', pausedDays);
   if (customCatalog) {
     socket.emit('catalogUpdated', customCatalog);
+  }
+  if (bankInfo) {
+    socket.emit('bankInfoUpdated', bankInfo);
   }
 
   // 1. Escuchar nueva reservación
   socket.on('newBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
-    if (dateRaw && timeSlot) {
+    if (dateRaw && timeSlot && !pausedDays.includes(dateRaw)) {
       if (!bookings[dateRaw]) {
         bookings[dateRaw] = [];
       }
@@ -102,6 +110,24 @@ io.on('connection', (socket) => {
       await saveToCloud();
     }
   });
+
+  // 4. Escuchar cuando el dueño pausa o reactiva días de trabajo
+  socket.on('updatePausedDays', async (newPausedDays) => {
+    if (Array.isArray(newPausedDays)) {
+      pausedDays = newPausedDays;
+      io.emit('pausedDaysUpdated', pausedDays);
+      await saveToCloud();
+    }
+  });
+
+  // 5. Escuchar cuando el dueño actualiza su cuenta bancaria / tarjeta
+  socket.on('updateBankInfo', async (newBankInfo) => {
+    if (newBankInfo && typeof newBankInfo === 'object') {
+      bankInfo = newBankInfo;
+      io.emit('bankInfoUpdated', bankInfo);
+      await saveToCloud();
+    }
+  });
 });
 
 // Arrancar servidor cargando primero la memoria en la nube
@@ -110,5 +136,3 @@ loadFromCloud().then(() => {
     console.log(`Servidor activo en el puerto ${PORT}`);
   });
 });
-
-
