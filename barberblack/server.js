@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('http');
+const https = require('https');
 const { Server } = require('socket.io');
 const path = require('path');
 
@@ -16,7 +17,6 @@ const PORT = process.env.PORT || 3000;
 // ✅ CREDENCIALES DE JSONBIN.IO CONFIGURADAS
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
-const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
 
 let bookings = {};
 let customCatalog = null;
@@ -24,41 +24,67 @@ let pausedDays = [];
 let bankInfo = null;
 let isLoaded = false;
 
+// Helper HTTPS compatible con cualquier versión de Node.js en Render
+function jsonBinRequest(method, endpointPath, bodyData = null) {
+  return new Promise((resolve, reject) => {
+    const payload = bodyData ? JSON.stringify(bodyData) : null;
+    const headers = {
+      'X-Master-Key': JSONBIN_API_KEY
+    };
+    if (payload) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = https.request({
+      hostname: 'api.jsonbin.io',
+      path: endpointPath,
+      method: method,
+      headers: headers
+    }, (res) => {
+      let raw = '';
+      res.on('data', chunk => { raw += chunk; });
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(raw));
+        } catch (e) {
+          reject(new Error('Respuesta inválida de JSONBin'));
+        }
+      });
+    });
+
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
 // Función para leer los datos guardados en la nube al despertar Render
 async function loadFromCloud() {
   try {
-    const res = await fetch(`${JSONBIN_URL}/latest`, {
-      headers: { 'X-Master-Key': JSONBIN_API_KEY }
-    });
-    const data = await res.json();
+    const data = await jsonBinRequest('GET', `/v3/b/${JSONBIN_BIN_ID}/latest`);
     if (data && data.record) {
       bookings = data.record.bookings || {};
       customCatalog = data.record.catalog || null;
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
-      isLoaded = true;
       console.log("✅ Datos cargados desde JSONBin correctamente");
     }
   } catch (err) {
     console.error("❌ Error al cargar de JSONBin:", err.message);
+  } finally {
+    isLoaded = true;
   }
 }
 
 // Función para guardar cualquier cambio en la nube al instante
 async function saveToCloud() {
   try {
-    await fetch(JSONBIN_URL, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Master-Key': JSONBIN_API_KEY
-      },
-      body: JSON.stringify({
-        bookings: bookings,
-        catalog: customCatalog,
-        pausedDays: pausedDays,
-        bankInfo: bankInfo
-      })
+    await jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
+      bookings: bookings,
+      catalog: customCatalog,
+      pausedDays: pausedDays,
+      bankInfo: bankInfo
     });
     console.log("☁️ Cambios respaldados en la nube");
   } catch (err) {
@@ -68,6 +94,10 @@ async function saveToCloud() {
 
 // Servir la página web HTML
 app.use(express.static(__dirname));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 // Ruta HTTP para obtener el estado actual al instante (evita horarios fantasma)
 app.get('/api/state', async (req, res) => {
@@ -157,7 +187,6 @@ io.on('connection', async (socket) => {
     await loadFromCloud();
   }
 
-  // Enviar citas existentes, catálogo, días pausados y datos bancarios al cliente que entra
   socket.emit('initBookings', bookings);
   socket.emit('pausedDaysUpdated', pausedDays);
   if (customCatalog) {
@@ -167,7 +196,6 @@ io.on('connection', async (socket) => {
     socket.emit('bankInfoUpdated', bankInfo);
   }
 
-  // 1. Escuchar nueva reservación
   socket.on('newBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && !pausedDays.includes(dateRaw)) {
@@ -182,7 +210,6 @@ io.on('connection', async (socket) => {
     }
   });
 
-  // 2. Escuchar cuando un cliente o el dueño CANCELA/LIBERA una cita
   socket.on('cancelBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && bookings[dateRaw]) {
@@ -192,7 +219,6 @@ io.on('connection', async (socket) => {
     }
   });
 
-  // 3. Escuchar cuando el dueño actualiza precios o promociones
   socket.on('updateCatalog', async (catalog) => {
     if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
       customCatalog = catalog;
@@ -201,7 +227,6 @@ io.on('connection', async (socket) => {
     }
   });
 
-  // 4. Escuchar cuando el dueño pausa o reactiva días de trabajo
   socket.on('updatePausedDays', async (newPausedDays) => {
     if (Array.isArray(newPausedDays)) {
       pausedDays = newPausedDays;
@@ -210,7 +235,6 @@ io.on('connection', async (socket) => {
     }
   });
 
-  // 5. Escuchar cuando el dueño actualiza su cuenta bancaria / tarjeta
   socket.on('updateBankInfo', async (newBankInfo) => {
     if (newBankInfo && typeof newBankInfo === 'object') {
       bankInfo = newBankInfo;

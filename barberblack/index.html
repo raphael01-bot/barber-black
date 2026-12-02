@@ -148,9 +148,9 @@
           </h2>
           <p class="text-xs text-zinc-400 mt-0.5">Elige el día y la hora disponible que mejor te acomode.</p>
         </div>
-        <div id="syncBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>En Vivo</span>
+        <div id="syncBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/40 text-amber-400 text-[10px] font-bold">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+          <span>Conectando</span>
         </div>
       </div>
 
@@ -431,8 +431,9 @@
     let daysList = [];
     let cloudBookings = {};
     let pausedDays = [];
+    let isInitialSyncDone = false;
     let bankInfo = {
-      bankName: "Por definir en local",
+      bankName: "Pendiente por configurar",
       holderName: "The Black Lion Barber Shop",
       accountNumber: ""
     };
@@ -441,7 +442,7 @@
     let socket = null;
 
     // INICIALIZACIÓN DE LA APLICACIÓN
-    window.onload = function() {
+    window.onload = async function() {
       loadCatalogLocal();
       loadPausedDaysLocal();
       loadBankInfoLocal();
@@ -449,29 +450,23 @@
       renderServices();
       renderPackages();
       renderDays();
-      loadLocalBookings();
+      renderBankDetailsUI();
       loadMyActiveBooking();
       
-      // 1. Sincronización HTTP inmediata al abrir (no espera a que conecte Socket.IO)
-      fetchServerState();
-      // 2. Conexión Socket.IO en tiempo real
+      renderTimeSlots();
+      updateSummaryUI();
+
+      // Consultar estado real del servidor antes de habilitar citas
+      await fetchServerState();
       initRenderSocket();
-      // 3. Re-sincronizar automático cuando el cliente vuelve a abrir/desbloquear su celular
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+
+      // Sincronización periódica cada 6 segundos y al volver a la pestaña
+      setInterval(fetchServerState, 6000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
           fetchServerState();
         }
       });
-      // 4. Respaldo automático cada 6 segundos por si datos móviles bloquean WebSockets
-      setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          fetchServerState();
-        }
-      }, 6000);
-
-      renderTimeSlots();
-      renderBankDetailsUI();
-      updateSummaryUI();
     };
 
     // OBTENER ESTADO REAL DESDE EL SERVIDOR (EVITA HORARIOS FANTASMA)
@@ -480,30 +475,24 @@
         const res = await fetch('/api/state?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
+        isInitialSyncDone = true;
 
-        if (data.bookings && typeof data.bookings === 'object') {
-          // El servidor es la fuente de verdad: sobrescribe caché vieja
-          cloudBookings = data.bookings;
-          daysList.forEach(d => {
-            try {
-              localStorage.setItem(`barber_bookings_${d.raw}`, JSON.stringify(cloudBookings[d.raw] || []));
-            } catch(e) {}
-          });
-          if (selectedDate && selectedTimeSlot && (cloudBookings[selectedDate.raw] || []).includes(selectedTimeSlot)) {
-            selectedTimeSlot = null;
-          }
-          renderTimeSlots();
-          updateSummaryUI();
+        const badge = document.getElementById('syncBadge');
+        if (badge) {
+          badge.className = "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>En Vivo</span>`;
         }
 
+        if (data.bookings && typeof data.bookings === 'object') {
+          cloudBookings = data.bookings;
+        }
         if (Array.isArray(data.pausedDays)) {
           pausedDays = data.pausedDays;
           savePausedDaysLocal();
-          renderDays();
-          renderTimeSlots();
-          updateSummaryUI();
+          if (selectedDate && pausedDays.includes(selectedDate.raw)) {
+            selectedTimeSlot = null;
+          }
         }
-
         if (data.catalog && Array.isArray(data.catalog.services) && Array.isArray(data.catalog.packages)) {
           SERVICES = data.catalog.services;
           PACKAGES = data.catalog.packages;
@@ -511,14 +500,17 @@
           renderServices();
           renderPackages();
         }
-
         if (data.bankInfo && typeof data.bankInfo === 'object') {
-          bankInfo = data.bankInfo;
+          bankInfo = { ...bankInfo, ...data.bankInfo };
           saveBankInfoLocal();
           renderBankDetailsUI();
         }
+
+        renderDays();
+        renderTimeSlots();
+        updateSummaryUI();
       } catch (e) {
-        console.warn("Sincronizando en segundo plano...");
+        console.warn("Reintentando conexión con servidor...");
       }
     }
 
@@ -526,37 +518,25 @@
     function initRenderSocket() {
       try {
         if (typeof io !== 'undefined') {
-          socket = io({
-            transports: ['websocket', 'polling'],
-            reconnection: true,
-            reconnectionAttempts: Infinity,
-            reconnectionDelay: 1000
-          });
+          socket = io();
 
           socket.on('connect', () => {
             const badge = document.getElementById('syncBadge');
             if (badge) {
+              badge.className = "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold";
               badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>En Vivo</span>`;
             }
             fetchServerState();
           });
 
-          socket.on('disconnect', () => {
-            const badge = document.getElementById('syncBadge');
-            if (badge) {
-              badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Reconectando</span>`;
-            }
-          });
-
-          // 1. Recibir todas las citas existentes al entrar
           socket.on('initBookings', (serverBookings) => {
             if (serverBookings && typeof serverBookings === 'object') {
               cloudBookings = serverBookings;
+              isInitialSyncDone = true;
               renderTimeSlots();
             }
           });
 
-          // 2. Recibir días pausados por el dueño
           socket.on('pausedDaysUpdated', (serverPausedDays) => {
             if (Array.isArray(serverPausedDays)) {
               pausedDays = serverPausedDays;
@@ -570,7 +550,6 @@
             }
           });
 
-          // 3. Escuchar cuando cualquier usuario reserva un horario
           socket.on('bookingUpdated', (data) => {
             if (data && data.dateRaw && data.timeSlot) {
               addBookingToMemory(data.dateRaw, data.timeSlot);
@@ -578,7 +557,6 @@
             }
           });
 
-          // 4. Escuchar cuando un cliente o dueño CANCELA y libera un horario
           socket.on('bookingCancelled', (data) => {
             if (data && data.dateRaw && data.timeSlot) {
               removeBookingFromMemory(data.dateRaw, data.timeSlot);
@@ -586,7 +564,6 @@
             }
           });
 
-          // 5. Recibir catálogo actualizado por el dueño desde el servidor
           socket.on('catalogUpdated', (catalog) => {
             if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
               SERVICES = catalog.services;
@@ -597,17 +574,16 @@
             }
           });
 
-          // 6. Recibir datos bancarios actualizados por el dueño
           socket.on('bankInfoUpdated', (serverBankInfo) => {
             if (serverBankInfo && typeof serverBankInfo === 'object') {
-              bankInfo = serverBankInfo;
+              bankInfo = { ...bankInfo, ...serverBankInfo };
               saveBankInfoLocal();
               renderBankDetailsUI();
             }
           });
         }
       } catch (e) {
-        console.warn("Modo vista previa local activo");
+        console.warn("Socket no disponible, operando con sincronización HTTP");
       }
     }
 
@@ -620,62 +596,38 @@
       if (method === 'Efectivo') {
         btnEfectivo.className = "py-2.5 px-3 rounded-xl border border-amber-400 bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all";
         btnTarjeta.className = "py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 text-xs font-bold flex items-center justify-center gap-2 transition-all";
-        if (bankCard) bankCard.classList.add('hidden');
+        bankCard.classList.add('hidden');
       } else {
         btnTarjeta.className = "py-2.5 px-3 rounded-xl border border-amber-400 bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all";
         btnEfectivo.className = "py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 text-xs font-bold flex items-center justify-center gap-2 transition-all";
         renderBankDetailsUI();
-        if (bankCard) bankCard.classList.remove('hidden');
+        bankCard.classList.remove('hidden');
       }
-    }
-
-    function loadBankInfoLocal() {
-      try {
-        const saved = localStorage.getItem('black_lion_bank_info');
-        if (saved) {
-          bankInfo = JSON.parse(saved);
-        }
-      } catch(e) {}
-    }
-
-    function saveBankInfoLocal() {
-      try {
-        localStorage.setItem('black_lion_bank_info', JSON.stringify(bankInfo));
-      } catch(e) {}
     }
 
     function renderBankDetailsUI() {
       const bankNameEl = document.getElementById('displayBankName');
       const holderEl = document.getElementById('displayBankHolder');
       const accountEl = document.getElementById('displayBankAccount');
-      const copyBtn = document.getElementById('btnCopyAccount');
 
-      if (bankNameEl) bankNameEl.innerText = bankInfo.bankName || 'No especificado';
-      if (holderEl) holderEl.innerText = bankInfo.holderName || 'The Black Lion Barber Shop';
-      
-      if (accountEl) {
-        if (bankInfo.accountNumber && bankInfo.accountNumber.trim() !== '') {
-          accountEl.innerText = bankInfo.accountNumber;
-          if (copyBtn) copyBtn.classList.remove('hidden');
-        } else {
-          accountEl.innerText = 'Solicitar número al barbero';
-          if (copyBtn) copyBtn.classList.add('hidden');
-        }
-      }
+      if (bankNameEl) bankNameEl.innerText = bankInfo.bankName || "Pendiente por configurar";
+      if (holderEl) holderEl.innerText = bankInfo.holderName || "The Black Lion Barber Shop";
+      if (accountEl) accountEl.innerText = bankInfo.accountNumber || "Solicitar al barbero por WhatsApp";
     }
 
     function copyBankAccount() {
-      if (!bankInfo.accountNumber) return;
+      if (!bankInfo.accountNumber) {
+        showModal("Aún no hay un número de cuenta configurado. Puedes solicitarlo directamente al confirmar por WhatsApp.");
+        return;
+      }
       navigator.clipboard.writeText(bankInfo.accountNumber).then(() => {
         const btn = document.getElementById('btnCopyAccount');
-        if (btn) {
-          btn.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">¡Copiado!</span>`;
-          setTimeout(() => {
-            btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
-          }, 2000);
-        }
+        btn.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">¡Copiado!</span>`;
+        setTimeout(() => {
+          btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
+        }, 2000);
       }).catch(() => {
-        showModal(`Número de cuenta / CLABE: ${bankInfo.accountNumber}`);
+        showModal(`Número de cuenta: ${bankInfo.accountNumber}`);
       });
     }
 
@@ -686,43 +638,37 @@
       if (!cloudBookings[dateRaw].includes(timeSlot)) {
         cloudBookings[dateRaw].push(timeSlot);
       }
-      try {
-        localStorage.setItem(`barber_bookings_${dateRaw}`, JSON.stringify(cloudBookings[dateRaw]));
-      } catch(e) {}
     }
 
     function removeBookingFromMemory(dateRaw, timeSlot) {
       if (cloudBookings[dateRaw]) {
         cloudBookings[dateRaw] = cloudBookings[dateRaw].filter(slot => slot !== timeSlot);
-        try {
-          localStorage.setItem(`barber_bookings_${dateRaw}`, JSON.stringify(cloudBookings[dateRaw]));
-        } catch(e) {}
       }
-    }
-
-    function loadLocalBookings() {
-      daysList.forEach(d => {
-        try {
-          const saved = localStorage.getItem(`barber_bookings_${d.raw}`);
-          if (saved) {
-            cloudBookings[d.raw] = JSON.parse(saved);
-          }
-        } catch(e) {}
-      });
     }
 
     function loadPausedDaysLocal() {
       try {
         const saved = localStorage.getItem('black_lion_paused_days');
-        if (saved) {
-          pausedDays = JSON.parse(saved);
-        }
+        if (saved) pausedDays = JSON.parse(saved);
       } catch(e) {}
     }
 
     function savePausedDaysLocal() {
       try {
         localStorage.setItem('black_lion_paused_days', JSON.stringify(pausedDays));
+      } catch(e) {}
+    }
+
+    function loadBankInfoLocal() {
+      try {
+        const saved = localStorage.getItem('black_lion_bank_info');
+        if (saved) bankInfo = { ...bankInfo, ...JSON.parse(saved) };
+      } catch(e) {}
+    }
+
+    function saveBankInfoLocal() {
+      try {
+        localStorage.setItem('black_lion_bank_info', JSON.stringify(bankInfo));
       } catch(e) {}
     }
 
@@ -838,6 +784,14 @@
       }
     }
 
+    function openCancelModal() {
+      document.getElementById('cancelConfirmModal').classList.remove('hidden');
+    }
+
+    function closeCancelModal() {
+      document.getElementById('cancelConfirmModal').classList.add('hidden');
+    }
+
     async function executeCancelAppointment() {
       if (!myActiveBooking) return;
 
@@ -845,30 +799,28 @@
 
       if (reminderTimeoutId) clearTimeout(reminderTimeoutId);
 
-      // 1. Liberar horario localmente
+      // 1. Liberar horario en servidor vía HTTP y Socket
       removeBookingFromMemory(dateRaw, timeSlot);
-
-      // 2. Notificar al servidor en Render vía HTTP y Socket para liberar horario a todos
       try {
         await fetch('/api/cancel', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ dateRaw, timeSlot })
         });
-      } catch (e) {
-        if (socket && socket.connected) {
-          socket.emit('cancelBooking', { dateRaw, timeSlot });
-        }
+      } catch (e) {}
+
+      if (socket && socket.connected) {
+        socket.emit('cancelBooking', { dateRaw, timeSlot });
       }
 
-      // 3. Limpiar cita activa del navegador del cliente
+      // 2. Limpiar cita activa del navegador del cliente
       localStorage.removeItem('black_lion_my_booking');
       myActiveBooking = null;
       renderActiveBookingCard();
       closeCancelModal();
       renderTimeSlots();
 
-      // 4. Preparar mensaje de WhatsApp notificando cancelación
+      // 3. Preparar mensaje de WhatsApp notificando cancelación
       let msg = `❌ *CANCELACIÓN DE CITA - THE BLACK LION BARBER SHOP* ❌\n\n`;
       msg += `👤 *Cliente:* ${clientName}\n`;
       msg += `📞 *Teléfono:* ${clientPhone}\n`;
@@ -1086,6 +1038,18 @@
       if (!container || !selectedDate) return;
       container.innerHTML = '';
 
+      if (!isInitialSyncDone) {
+        container.className = "min-h-[140px] flex items-center justify-center";
+        container.innerHTML = `
+          <div class="w-full bg-zinc-950/60 border border-amber-500/30 rounded-2xl p-4 text-center space-y-2">
+            <i class="fa-solid fa-spinner fa-spin text-amber-400 text-2xl"></i>
+            <p class="text-xs font-bold text-amber-300 uppercase tracking-wide">Sincronizando horarios...</p>
+            <p class="text-[11px] text-zinc-400">Conectando con la agenda en tiempo real de la barbería.</p>
+          </div>
+        `;
+        return;
+      }
+
       if (pausedDays.includes(selectedDate.raw)) {
         container.className = "min-h-[140px] flex items-center justify-center";
         container.innerHTML = `
@@ -1163,15 +1127,10 @@
         timeSummary.innerText = "Cita: Selecciona día y hora";
       }
 
-      btnConfirm.disabled = !(selectedServices.length > 0 && selectedDate && !isDayPaused && selectedTimeSlot);
+      btnConfirm.disabled = !(isInitialSyncDone && selectedServices.length > 0 && selectedDate && !isDayPaused && selectedTimeSlot);
     }
 
     async function confirmAppointment() {
-      if (!selectedDate || !selectedTimeSlot) {
-        showModal("Por favor selecciona el día y la hora de tu cita.");
-        return;
-      }
-
       if (pausedDays.includes(selectedDate.raw)) {
         showModal("Este día se encuentra pausado por la barbería. Elige otro día disponible.");
         return;
@@ -1185,19 +1144,10 @@
         return;
       }
 
-      // Solicitar permiso de notificación al navegador en el clic del usuario
-      if ("Notification" in window && Notification.permission === "default") {
-        try {
-          await Notification.requestPermission();
-        } catch(e) {}
-      }
-
       const btnConfirm = document.getElementById('btnConfirm');
-      const originalBtnHTML = btnConfirm.innerHTML;
       btnConfirm.disabled = true;
-      btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-lg"></i><span>Verificando disponibilidad...</span>`;
 
-      // 1. Verificar y bloquear en el servidor vía HTTP antes de confirmar (evita choques entre 2 celulares)
+      // 1. Verificar y bloquear horario directamente en el servidor antes de confirmar
       try {
         const res = await fetch('/api/book', {
           method: 'POST',
@@ -1209,34 +1159,37 @@
           })
         });
 
-        if (res.status === 409) {
-          const errData = await res.json();
+        const result = await res.json();
+        if (!res.ok) {
+          showModal(result.error || "Este horario ya fue ocupado por otro cliente. Elige otra hora.");
+          selectedTimeSlot = null;
           await fetchServerState();
-          btnConfirm.innerHTML = originalBtnHTML;
-          showModal(`¡Lo sentimos! ${errData.error || 'Otro cliente acaba de ganar este horario'}. Por favor elige otra hora disponible.`);
           return;
         }
-      } catch (e) {
-        // Si falla HTTP, intenta vía Socket.IO como respaldo
-        if (socket && socket.connected) {
-          socket.emit('newBooking', {
-            dateRaw: selectedDate.raw,
-            timeSlot: selectedTimeSlot,
-            clientName: name
-          });
+
+        if (result.bookings) {
+          cloudBookings = result.bookings;
         }
+      } catch (e) {
+        showModal("No se pudo conectar con el servidor para apartar tu hora. Verifica tu conexión a internet e intenta de nuevo.");
+        btnConfirm.disabled = false;
+        return;
       }
 
-      btnConfirm.innerHTML = originalBtnHTML;
+      // Solicitar permiso de notificación al navegador
+      if ("Notification" in window && Notification.permission === "default") {
+        try {
+          await Notification.requestPermission();
+        } catch(e) {}
+      }
 
-      // 2. Marcar como reservado en memoria local
       addBookingToMemory(selectedDate.raw, selectedTimeSlot);
 
       const servicesNames = selectedServices.map(s => s.name).join(', ');
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');
       const total = selectedServices.reduce((sum, item) => sum + item.price, 0);
 
-      // 3. Guardar cita activa y programar notificación 35 minutos antes
+      // Guardar cita activa y programar notificación 35 minutos antes
       myActiveBooking = {
         dateRaw: selectedDate.raw,
         dateLabel: selectedDate.label,
@@ -1253,7 +1206,7 @@
       renderActiveBookingCard();
       scheduleBrowserNotification(myActiveBooking);
 
-      // 4. Abrir WhatsApp con los detalles
+      // Abrir WhatsApp con los detalles
       let msg = `🦁 *RESERVACIÓN DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n`;
       msg += `👤 *Cliente:* ${name}\n`;
       msg += `📞 *Teléfono:* ${phone}\n`;
@@ -1296,16 +1249,12 @@
 
     function openAdminDashboard() {
       renderAdminPausedDaysList();
-      loadAdminBankInputs();
+      document.getElementById('adminBankName').value = bankInfo.bankName === "Pendiente por configurar" ? "" : (bankInfo.bankName || "");
+      document.getElementById('adminBankHolder').value = bankInfo.holderName || "";
+      document.getElementById('adminBankAccount').value = bankInfo.accountNumber || "";
       renderAdminCatalogList();
       renderAdminSlotsList();
       document.getElementById('adminDashboardModal').classList.remove('hidden');
-    }
-
-    function loadAdminBankInputs() {
-      document.getElementById('adminBankName').value = bankInfo.bankName === 'Por definir en local' ? '' : (bankInfo.bankName || '');
-      document.getElementById('adminBankHolder').value = bankInfo.holderName || '';
-      document.getElementById('adminBankAccount').value = bankInfo.accountNumber || '';
     }
 
     function closeAdminDashboard() {
@@ -1336,7 +1285,7 @@
       });
     }
 
-    function adminTogglePauseDay(dateRaw) {
+    async function adminTogglePauseDay(dateRaw) {
       if (pausedDays.includes(dateRaw)) {
         pausedDays = pausedDays.filter(d => d !== dateRaw);
       } else {
@@ -1348,9 +1297,13 @@
       renderTimeSlots();
       updateSummaryUI();
 
-      if (socket && socket.connected) {
-        socket.emit('updatePausedDays', pausedDays);
-      }
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pausedDays })
+        });
+      } catch(e) {}
     }
 
     function renderAdminCatalogList() {
@@ -1466,37 +1419,34 @@
       });
     }
 
-    function adminFreeSlot(dateRaw, timeSlot) {
+    async function adminFreeSlot(dateRaw, timeSlot) {
       removeBookingFromMemory(dateRaw, timeSlot);
-      fetch('/api/cancel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dateRaw, timeSlot })
-      }).catch(() => {
-        if (socket && socket.connected) {
-          socket.emit('cancelBooking', { dateRaw, timeSlot });
-        }
-      });
+      try {
+        await fetch('/api/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dateRaw, timeSlot })
+        });
+      } catch(e) {}
       renderAdminSlotsList();
       renderTimeSlots();
     }
 
     async function saveAndBroadcastCatalog() {
-      // Leer datos bancarios ingresados por el dueño
-      const inputBank = document.getElementById('adminBankName').value.trim();
-      const inputHolder = document.getElementById('adminBankHolder').value.trim();
-      const inputAccount = document.getElementById('adminBankAccount').value.trim();
+      const updatedBankName = document.getElementById('adminBankName').value.trim();
+      const updatedBankHolder = document.getElementById('adminBankHolder').value.trim();
+      const updatedBankAccount = document.getElementById('adminBankAccount').value.trim();
 
       bankInfo = {
-        bankName: inputBank || 'Por definir en local',
-        holderName: inputHolder || 'The Black Lion Barber Shop',
-        accountNumber: inputAccount
+        bankName: updatedBankName || "Pendiente por configurar",
+        holderName: updatedBankHolder || "The Black Lion Barber Shop",
+        accountNumber: updatedBankAccount || ""
       };
 
       saveCatalogLocal();
       savePausedDaysLocal();
       saveBankInfoLocal();
-
+      
       renderServices();
       renderPackages();
       renderDays();
@@ -1513,19 +1463,10 @@
             bankInfo: bankInfo
           })
         });
-      } catch (e) {
-        if (socket && socket.connected) {
-          socket.emit('updateCatalog', {
-            services: SERVICES,
-            packages: PACKAGES
-          });
-          socket.emit('updatePausedDays', pausedDays);
-          socket.emit('updateBankInfo', bankInfo);
-        }
-      }
+      } catch(e) {}
 
       closeAdminDashboard();
-      showModal("✅ ¡Cambios guardados! Precios, días disponibles y datos de transferencia actualizados para todos los clientes.");
+      showModal("✅ ¡Cambios guardados! Precios, días cerrados y datos bancarios actualizados para todos los clientes.");
     }
   </script>
 </body>
