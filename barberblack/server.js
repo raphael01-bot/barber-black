@@ -68,7 +68,9 @@ async function loadFromCloud() {
       customCatalog = data.record.catalog || null;
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
-      console.log("✅ Datos cargados desde JSONBin correctamente");
+      console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
+    } else {
+      console.warn("⚠️ Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
     }
   } catch (err) {
     console.error("❌ Error al cargar de JSONBin:", err.message);
@@ -77,17 +79,29 @@ async function loadFromCloud() {
   }
 }
 
-// Función para guardar cualquier cambio en la nube en segundo plano sin trabar al cliente
-function saveToCloud() {
-  jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
-    bookings: bookings,
-    catalog: customCatalog,
-    pausedDays: pausedDays,
-    bankInfo: bankInfo
-  })
-    .then(() => console.log("☁️ Cambios respaldados en la nube"))
-    .catch((err) => console.error("❌ Error al guardar en JSONBin:", err.message));
+// Función para guardar cualquier cambio en la nube esperando confirmación real
+async function saveToCloud() {
+  try {
+    const res = await jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
+      bookings: bookings,
+      catalog: customCatalog,
+      pausedDays: pausedDays,
+      bankInfo: bankInfo
+    });
+    if (res && res.record) {
+      console.log("☁️ Cambios respaldados en JSONBin con éxito");
+    } else {
+      console.error("⚠️ JSONBin no confirmó el guardado:", JSON.stringify(res));
+    }
+  } catch (err) {
+    console.error("❌ Error al guardar en JSONBin:", err.message);
+  }
 }
+
+// Ruta ligera para mantener despierto Render con UptimeRobot / Cron-job
+app.get('/ping', (req, res) => {
+  res.status(200).send('OK');
+});
 
 // Servir la página web HTML
 app.use(express.static(__dirname));
@@ -135,7 +149,7 @@ app.post('/api/book', async (req, res) => {
 
   bookings[dateRaw].push(timeSlot);
   io.emit('bookingUpdated', { dateRaw, timeSlot });
-  saveToCloud();
+  await saveToCloud();
 
   return res.json({ success: true, bookings });
 });
@@ -149,7 +163,7 @@ app.post('/api/cancel', async (req, res) => {
   if (dateRaw && timeSlot && bookings[dateRaw]) {
     bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
     io.emit('bookingCancelled', { dateRaw, timeSlot });
-    saveToCloud();
+    await saveToCloud();
   }
   return res.json({ success: true, bookings });
 });
@@ -174,7 +188,7 @@ app.post('/api/admin/save', async (req, res) => {
     io.emit('bankInfoUpdated', bankInfo);
   }
 
-  saveToCloud();
+  await saveToCloud();
   return res.json({ success: true });
 });
 
@@ -193,7 +207,7 @@ io.on('connection', async (socket) => {
     socket.emit('bankInfoUpdated', bankInfo);
   }
 
-  socket.on('newBooking', (data) => {
+  socket.on('newBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && !pausedDays.includes(dateRaw)) {
       if (!bookings[dateRaw]) {
@@ -202,41 +216,41 @@ io.on('connection', async (socket) => {
       if (!bookings[dateRaw].includes(timeSlot)) {
         bookings[dateRaw].push(timeSlot);
         io.emit('bookingUpdated', { dateRaw, timeSlot });
-        saveToCloud();
+        await saveToCloud();
       }
     }
   });
 
-  socket.on('cancelBooking', (data) => {
+  socket.on('cancelBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && bookings[dateRaw]) {
       bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
       io.emit('bookingCancelled', { dateRaw, timeSlot });
-      saveToCloud();
+      await saveToCloud();
     }
   });
 
-  socket.on('updateCatalog', (catalog) => {
+  socket.on('updateCatalog', async (catalog) => {
     if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
       customCatalog = catalog;
       io.emit('catalogUpdated', customCatalog);
-      saveToCloud();
+      await saveToCloud();
     }
   });
 
-  socket.on('updatePausedDays', (newPausedDays) => {
+  socket.on('updatePausedDays', async (newPausedDays) => {
     if (Array.isArray(newPausedDays)) {
       pausedDays = newPausedDays;
       io.emit('pausedDaysUpdated', pausedDays);
-      saveToCloud();
+      await saveToCloud();
     }
   });
 
-  socket.on('updateBankInfo', (newBankInfo) => {
+  socket.on('updateBankInfo', async (newBankInfo) => {
     if (newBankInfo && typeof newBankInfo === 'object') {
       bankInfo = newBankInfo;
       io.emit('bankInfoUpdated', bankInfo);
-      saveToCloud();
+      await saveToCloud();
     }
   });
 });
