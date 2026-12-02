@@ -113,9 +113,47 @@ app.post('/api/book', async (req, res) => {
   return res.json({ success: true, bookings });
 });
 
+// Ruta HTTP para cancelar y liberar horario al instante
+app.post('/api/cancel', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot } = req.body || {};
+  if (dateRaw && timeSlot && bookings[dateRaw]) {
+    bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
+    io.emit('bookingCancelled', { dateRaw, timeSlot });
+    await saveToCloud();
+  }
+  return res.json({ success: true, bookings });
+});
+
+// Ruta HTTP para guardar configuración del dueño (precios, días pausados, cuenta)
+app.post('/api/admin/save', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { catalog, pausedDays: newPaused, bankInfo: newBank } = req.body || {};
+
+  if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
+    customCatalog = catalog;
+    io.emit('catalogUpdated', customCatalog);
+  }
+  if (Array.isArray(newPaused)) {
+    pausedDays = newPaused;
+    io.emit('pausedDaysUpdated', pausedDays);
+  }
+  if (newBank && typeof newBank === 'object') {
+    bankInfo = newBank;
+    io.emit('bankInfoUpdated', bankInfo);
+  }
+
+  await saveToCloud();
+  return res.json({ success: true });
+});
+
 // Manejo de conexiones en tiempo real
 io.on('connection', async (socket) => {
-  if (!isCloudLoaded) {
+  if (!isLoaded) {
     await loadFromCloud();
   }
 

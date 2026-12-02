@@ -390,7 +390,7 @@
 
   <script>
     // CONTACTO PRINCIPAL CONFIGURADO
-    const BARBER_PHONE = "5620956435";
+    const BARBER_PHONE = "5573437290";
     // CONTRASEÑA DEL DUEÑO
     const ADMIN_PASS = "blacklion2026";
 
@@ -462,6 +462,12 @@
           fetchServerState();
         }
       });
+      // 4. Respaldo automático cada 6 segundos por si datos móviles bloquean WebSockets
+      setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          fetchServerState();
+        }
+      }, 6000);
 
       renderTimeSlots();
       renderBankDetailsUI();
@@ -832,15 +838,7 @@
       }
     }
 
-    function openCancelModal() {
-      document.getElementById('cancelConfirmModal').classList.remove('hidden');
-    }
-
-    function closeCancelModal() {
-      document.getElementById('cancelConfirmModal').classList.add('hidden');
-    }
-
-    function executeCancelAppointment() {
+    async function executeCancelAppointment() {
       if (!myActiveBooking) return;
 
       const { dateRaw, dateLabel, timeSlot, clientName, clientPhone, servicesList } = myActiveBooking;
@@ -850,9 +848,17 @@
       // 1. Liberar horario localmente
       removeBookingFromMemory(dateRaw, timeSlot);
 
-      // 2. Notificar al servidor en Render para liberar horario a todos los usuarios
-      if (socket && socket.connected) {
-        socket.emit('cancelBooking', { dateRaw, timeSlot });
+      // 2. Notificar al servidor en Render vía HTTP y Socket para liberar horario a todos
+      try {
+        await fetch('/api/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dateRaw, timeSlot })
+        });
+      } catch (e) {
+        if (socket && socket.connected) {
+          socket.emit('cancelBooking', { dateRaw, timeSlot });
+        }
       }
 
       // 3. Limpiar cita activa del navegador del cliente
@@ -1462,14 +1468,20 @@
 
     function adminFreeSlot(dateRaw, timeSlot) {
       removeBookingFromMemory(dateRaw, timeSlot);
-      if (socket && socket.connected) {
-        socket.emit('cancelBooking', { dateRaw, timeSlot });
-      }
+      fetch('/api/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateRaw, timeSlot })
+      }).catch(() => {
+        if (socket && socket.connected) {
+          socket.emit('cancelBooking', { dateRaw, timeSlot });
+        }
+      });
       renderAdminSlotsList();
       renderTimeSlots();
     }
 
-    function saveAndBroadcastCatalog() {
+    async function saveAndBroadcastCatalog() {
       // Leer datos bancarios ingresados por el dueño
       const inputBank = document.getElementById('adminBankName').value.trim();
       const inputHolder = document.getElementById('adminBankHolder').value.trim();
@@ -1491,13 +1503,25 @@
       renderTimeSlots();
       renderBankDetailsUI();
 
-      if (socket && socket.connected) {
-        socket.emit('updateCatalog', {
-          services: SERVICES,
-          packages: PACKAGES
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            catalog: { services: SERVICES, packages: PACKAGES },
+            pausedDays: pausedDays,
+            bankInfo: bankInfo
+          })
         });
-        socket.emit('updatePausedDays', pausedDays);
-        socket.emit('updateBankInfo', bankInfo);
+      } catch (e) {
+        if (socket && socket.connected) {
+          socket.emit('updateCatalog', {
+            services: SERVICES,
+            packages: PACKAGES
+          });
+          socket.emit('updatePausedDays', pausedDays);
+          socket.emit('updateBankInfo', bankInfo);
+        }
       }
 
       closeAdminDashboard();
