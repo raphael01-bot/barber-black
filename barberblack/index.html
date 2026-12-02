@@ -390,7 +390,7 @@
 
   <script>
     // CONTACTO PRINCIPAL CONFIGURADO
-    const BARBER_PHONE = "5573437290";
+    const BARBER_PHONE = "5620956435";
     // CONTRASEÑA DEL DUEÑO
     const ADMIN_PASS = "blacklion2026";
 
@@ -452,22 +452,93 @@
       loadLocalBookings();
       loadMyActiveBooking();
       
+      // 1. Sincronización HTTP inmediata al abrir (no espera a que conecte Socket.IO)
+      fetchServerState();
+      // 2. Conexión Socket.IO en tiempo real
       initRenderSocket();
+      // 3. Re-sincronizar automático cuando el cliente vuelve a abrir/desbloquear su celular
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          fetchServerState();
+        }
+      });
+
       renderTimeSlots();
       renderBankDetailsUI();
       updateSummaryUI();
     };
 
+    // OBTENER ESTADO REAL DESDE EL SERVIDOR (EVITA HORARIOS FANTASMA)
+    async function fetchServerState() {
+      try {
+        const res = await fetch('/api/state?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.bookings && typeof data.bookings === 'object') {
+          // El servidor es la fuente de verdad: sobrescribe caché vieja
+          cloudBookings = data.bookings;
+          daysList.forEach(d => {
+            try {
+              localStorage.setItem(`barber_bookings_${d.raw}`, JSON.stringify(cloudBookings[d.raw] || []));
+            } catch(e) {}
+          });
+          if (selectedDate && selectedTimeSlot && (cloudBookings[selectedDate.raw] || []).includes(selectedTimeSlot)) {
+            selectedTimeSlot = null;
+          }
+          renderTimeSlots();
+          updateSummaryUI();
+        }
+
+        if (Array.isArray(data.pausedDays)) {
+          pausedDays = data.pausedDays;
+          savePausedDaysLocal();
+          renderDays();
+          renderTimeSlots();
+          updateSummaryUI();
+        }
+
+        if (data.catalog && Array.isArray(data.catalog.services) && Array.isArray(data.catalog.packages)) {
+          SERVICES = data.catalog.services;
+          PACKAGES = data.catalog.packages;
+          saveCatalogLocal();
+          renderServices();
+          renderPackages();
+        }
+
+        if (data.bankInfo && typeof data.bankInfo === 'object') {
+          bankInfo = data.bankInfo;
+          saveBankInfoLocal();
+          renderBankDetailsUI();
+        }
+      } catch (e) {
+        console.warn("Sincronizando en segundo plano...");
+      }
+    }
+
     // CONEXIÓN CON SERVIDOR NODE.JS EN RENDER VÍA SOCKET.IO
     function initRenderSocket() {
       try {
         if (typeof io !== 'undefined') {
-          socket = io();
+          socket = io({
+            transports: ['websocket', 'polling'],
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000
+          });
 
           socket.on('connect', () => {
             const badge = document.getElementById('syncBadge');
             if (badge) {
               badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>En Vivo</span>`;
+            }
+            fetchServerState();
+          });
+
+          socket.on('disconnect', () => {
+            const badge = document.getElementById('syncBadge');
+            if (badge) {
+              badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Reconectando</span>`;
             }
           });
 
@@ -1090,6 +1161,11 @@
     }
 
     async function confirmAppointment() {
+      if (!selectedDate || !selectedTimeSlot) {
+        showModal("Por favor selecciona el día y la hora de tu cita.");
+        return;
+      }
+
       if (pausedDays.includes(selectedDate.raw)) {
         showModal("Este día se encuentra pausado por la barbería. Elige otro día disponible.");
         return;
@@ -1103,32 +1179,52 @@
         return;
       }
 
-      const currentBookings = cloudBookings[selectedDate.raw] || [];
-      if (currentBookings.includes(selectedTimeSlot)) {
-        showModal("¡Lo sentimos! Otro cliente acaba de reservar este horario. Por favor elige otra hora disponible.");
-        selectedTimeSlot = null;
-        renderTimeSlots();
-        updateSummaryUI();
-        return;
-      }
-
+      // Solicitar permiso de notificación al navegador en el clic del usuario
       if ("Notification" in window && Notification.permission === "default") {
         try {
           await Notification.requestPermission();
         } catch(e) {}
       }
 
-      // 1. Marcar como reservado en memoria
-      addBookingToMemory(selectedDate.raw, selectedTimeSlot);
+      const btnConfirm = document.getElementById('btnConfirm');
+      const originalBtnHTML = btnConfirm.innerHTML;
+      btnConfirm.disabled = true;
+      btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-lg"></i><span>Verificando disponibilidad...</span>`;
 
-      // 2. Enviar al servidor Render para bloquear el horario a otros clientes
-      if (socket && socket.connected) {
-        socket.emit('newBooking', {
-          dateRaw: selectedDate.raw,
-          timeSlot: selectedTimeSlot,
-          clientName: name
+      // 1. Verificar y bloquear en el servidor vía HTTP antes de confirmar (evita choques entre 2 celulares)
+      try {
+        const res = await fetch('/api/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dateRaw: selectedDate.raw,
+            timeSlot: selectedTimeSlot,
+            clientName: name
+          })
         });
+
+        if (res.status === 409) {
+          const errData = await res.json();
+          await fetchServerState();
+          btnConfirm.innerHTML = originalBtnHTML;
+          showModal(`¡Lo sentimos! ${errData.error || 'Otro cliente acaba de ganar este horario'}. Por favor elige otra hora disponible.`);
+          return;
+        }
+      } catch (e) {
+        // Si falla HTTP, intenta vía Socket.IO como respaldo
+        if (socket && socket.connected) {
+          socket.emit('newBooking', {
+            dateRaw: selectedDate.raw,
+            timeSlot: selectedTimeSlot,
+            clientName: name
+          });
+        }
       }
+
+      btnConfirm.innerHTML = originalBtnHTML;
+
+      // 2. Marcar como reservado en memoria local
+      addBookingToMemory(selectedDate.raw, selectedTimeSlot);
 
       const servicesNames = selectedServices.map(s => s.name).join(', ');
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');

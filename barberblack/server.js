@@ -9,6 +9,8 @@ const io = new Server(server, {
   cors: { origin: "*" }
 });
 
+app.use(express.json());
+
 const PORT = process.env.PORT || 3000;
 
 // ✅ CREDENCIALES DE JSONBIN.IO CONFIGURADAS
@@ -20,6 +22,7 @@ let bookings = {};
 let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
+let isLoaded = false;
 
 // Función para leer los datos guardados en la nube al despertar Render
 async function loadFromCloud() {
@@ -33,6 +36,7 @@ async function loadFromCloud() {
       customCatalog = data.record.catalog || null;
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
+      isLoaded = true;
       console.log("✅ Datos cargados desde JSONBin correctamente");
     }
   } catch (err) {
@@ -65,8 +69,56 @@ async function saveToCloud() {
 // Servir la página web HTML
 app.use(express.static(__dirname));
 
+// Ruta HTTP para obtener el estado actual al instante (evita horarios fantasma)
+app.get('/api/state', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.json({
+    bookings,
+    catalog: customCatalog,
+    pausedDays,
+    bankInfo
+  });
+});
+
+// Ruta HTTP atómica para reservar cita y evitar que 2 clientes tomen la misma hora
+app.post('/api/book', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot } = req.body || {};
+
+  if (!dateRaw || !timeSlot) {
+    return res.status(400).json({ error: 'Datos de cita incompletos.' });
+  }
+
+  if (pausedDays.includes(dateRaw)) {
+    return res.status(409).json({ error: 'Este día se encuentra cerrado por la barbería.' });
+  }
+
+  if (!bookings[dateRaw]) {
+    bookings[dateRaw] = [];
+  }
+
+  if (bookings[dateRaw].includes(timeSlot)) {
+    return res.status(409).json({ error: 'Otro cliente acaba de reservar este horario.' });
+  }
+
+  bookings[dateRaw].push(timeSlot);
+  io.emit('bookingUpdated', { dateRaw, timeSlot });
+  await saveToCloud();
+
+  return res.json({ success: true, bookings });
+});
+
 // Manejo de conexiones en tiempo real
-io.on('connection', (socket) => {
+io.on('connection', async (socket) => {
+  if (!isCloudLoaded) {
+    await loadFromCloud();
+  }
+
   // Enviar citas existentes, catálogo, días pausados y datos bancarios al cliente que entra
   socket.emit('initBookings', bookings);
   socket.emit('pausedDaysUpdated', pausedDays);
