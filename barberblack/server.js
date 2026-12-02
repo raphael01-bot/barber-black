@@ -77,19 +77,16 @@ async function loadFromCloud() {
   }
 }
 
-// Función para guardar cualquier cambio en la nube al instante
-async function saveToCloud() {
-  try {
-    await jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
-      bookings: bookings,
-      catalog: customCatalog,
-      pausedDays: pausedDays,
-      bankInfo: bankInfo
-    });
-    console.log("☁️ Cambios respaldados en la nube");
-  } catch (err) {
-    console.error("❌ Error al guardar en JSONBin:", err.message);
-  }
+// Función para guardar cualquier cambio en la nube en segundo plano sin trabar al cliente
+function saveToCloud() {
+  jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
+    bookings: bookings,
+    catalog: customCatalog,
+    pausedDays: pausedDays,
+    bankInfo: bankInfo
+  })
+    .then(() => console.log("☁️ Cambios respaldados en la nube"))
+    .catch((err) => console.error("❌ Error al guardar en JSONBin:", err.message));
 }
 
 // Servir la página web HTML
@@ -99,7 +96,7 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Ruta HTTP para obtener el estado actual al instante (evita horarios fantasma)
+// Ruta HTTP para obtener el estado actual al instante
 app.get('/api/state', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -113,7 +110,7 @@ app.get('/api/state', async (req, res) => {
   });
 });
 
-// Ruta HTTP atómica para reservar cita y evitar que 2 clientes tomen la misma hora
+// Ruta HTTP atómica para reservar cita al instante
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -138,7 +135,7 @@ app.post('/api/book', async (req, res) => {
 
   bookings[dateRaw].push(timeSlot);
   io.emit('bookingUpdated', { dateRaw, timeSlot });
-  await saveToCloud();
+  saveToCloud();
 
   return res.json({ success: true, bookings });
 });
@@ -152,12 +149,12 @@ app.post('/api/cancel', async (req, res) => {
   if (dateRaw && timeSlot && bookings[dateRaw]) {
     bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
     io.emit('bookingCancelled', { dateRaw, timeSlot });
-    await saveToCloud();
+    saveToCloud();
   }
   return res.json({ success: true, bookings });
 });
 
-// Ruta HTTP para guardar configuración del dueño (precios, días pausados, cuenta)
+// Ruta HTTP para guardar configuración del dueño
 app.post('/api/admin/save', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -177,7 +174,7 @@ app.post('/api/admin/save', async (req, res) => {
     io.emit('bankInfoUpdated', bankInfo);
   }
 
-  await saveToCloud();
+  saveToCloud();
   return res.json({ success: true });
 });
 
@@ -196,7 +193,7 @@ io.on('connection', async (socket) => {
     socket.emit('bankInfoUpdated', bankInfo);
   }
 
-  socket.on('newBooking', async (data) => {
+  socket.on('newBooking', (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && !pausedDays.includes(dateRaw)) {
       if (!bookings[dateRaw]) {
@@ -205,41 +202,41 @@ io.on('connection', async (socket) => {
       if (!bookings[dateRaw].includes(timeSlot)) {
         bookings[dateRaw].push(timeSlot);
         io.emit('bookingUpdated', { dateRaw, timeSlot });
-        await saveToCloud();
+        saveToCloud();
       }
     }
   });
 
-  socket.on('cancelBooking', async (data) => {
+  socket.on('cancelBooking', (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && bookings[dateRaw]) {
       bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
       io.emit('bookingCancelled', { dateRaw, timeSlot });
-      await saveToCloud();
+      saveToCloud();
     }
   });
 
-  socket.on('updateCatalog', async (catalog) => {
+  socket.on('updateCatalog', (catalog) => {
     if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
       customCatalog = catalog;
       io.emit('catalogUpdated', customCatalog);
-      await saveToCloud();
+      saveToCloud();
     }
   });
 
-  socket.on('updatePausedDays', async (newPausedDays) => {
+  socket.on('updatePausedDays', (newPausedDays) => {
     if (Array.isArray(newPausedDays)) {
       pausedDays = newPausedDays;
       io.emit('pausedDaysUpdated', pausedDays);
-      await saveToCloud();
+      saveToCloud();
     }
   });
 
-  socket.on('updateBankInfo', async (newBankInfo) => {
+  socket.on('updateBankInfo', (newBankInfo) => {
     if (newBankInfo && typeof newBankInfo === 'object') {
       bankInfo = newBankInfo;
       io.emit('bankInfoUpdated', bankInfo);
-      await saveToCloud();
+      saveToCloud();
     }
   });
 });

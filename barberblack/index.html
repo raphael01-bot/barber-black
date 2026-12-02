@@ -41,8 +41,6 @@
   <!-- ENCABEZADO Y BRANDING -->
   <header class="sticky top-0 z-30 bg-zinc-950/95 backdrop-blur-md border-b border-amber-500/30 shadow-2xl">
     <div class="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between">
-      
-      <!-- LOGO Y TITULO -->
       <div class="flex items-center space-x-3">
         <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-amber-400/80 flex items-center justify-center shadow-lg shadow-amber-500/20">
           <i class="fa-solid fa-scissors text-amber-400 text-xl"></i>
@@ -57,17 +55,14 @@
         </div>
       </div>
 
-      <!-- ACCESO DUEÑO -->
       <div class="flex items-center gap-2">
         <button onclick="openAdminAuth()" title="Panel del Dueño" class="px-3 h-9 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-400/60 text-zinc-400 hover:text-amber-400 flex items-center gap-1.5 text-xs font-semibold transition-all">
           <i class="fa-solid fa-lock text-xs"></i>
           <span>Admin</span>
         </button>
       </div>
-
     </div>
 
-    <!-- HORARIOS Y UBICACIÓN -->
     <div class="max-w-md mx-auto px-4 py-1.5 border-t border-zinc-900 flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-950/60">
       <div class="flex items-center gap-1.5 text-zinc-300">
         <i class="fa-solid fa-location-dot text-amber-400"></i>
@@ -101,15 +96,19 @@
         <p><strong class="text-zinc-400">Método de Pago:</strong> <span id="myBookingPayment" class="text-emerald-400 font-semibold"></span></p>
       </div>
 
-      <!-- ESTADO DEL RECORDATORIO 35 MIN ANTES -->
       <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-[11px] text-amber-300">
           <i class="fa-solid fa-bell text-amber-400 animate-pulse"></i>
           <span id="reminderStatusText">Alerta programada 35 min antes</span>
         </div>
-        <button onclick="downloadCalendarReminder()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2.5 py-1 rounded-lg text-[10px] font-bold flex-shrink-0 transition-all">
-          + Calendario
-        </button>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <button onclick="requestNotificationPermissionManual()" id="btnEnableNotif" class="bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-lg text-[10px] font-bold transition-all">
+            Activar Aviso
+          </button>
+          <button onclick="downloadCalendarReminder()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2 py-1 rounded-lg text-[10px] font-bold transition-all">
+            + Calendario
+          </button>
+        </div>
       </div>
 
       <button onclick="openCancelModal()" class="w-full bg-rose-600/20 hover:bg-rose-600 border border-rose-500/50 text-rose-300 hover:text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
@@ -129,14 +128,10 @@
     </div>
 
     <!-- CATÁLOGO DE SERVICIOS INDIVIDUALES -->
-    <section id="secServicios" class="space-y-3">
-      <!-- Renderizado por JS -->
-    </section>
+    <section id="secServicios" class="space-y-3"></section>
 
     <!-- CATÁLOGO DE PAQUETES ESPECIALES -->
-    <section id="secPaquetes" class="hidden space-y-3">
-      <!-- Renderizado por JS -->
-    </section>
+    <section id="secPaquetes" class="hidden space-y-3"></section>
 
     <!-- SECCIÓN DE AGENDADO DE CITAS -->
     <section class="bg-zinc-900 border border-amber-500/30 rounded-3xl p-4 shadow-2xl space-y-4">
@@ -157,17 +152,13 @@
       <!-- SELECCIÓN DE DÍAS -->
       <div>
         <label class="text-xs font-bold text-zinc-300 block mb-2">1. Selecciona el Día:</label>
-        <div id="daysContainer" class="flex space-x-2 overflow-x-auto custom-scrollbar pb-2">
-          <!-- Renderizado dinámico de días -->
-        </div>
+        <div id="daysContainer" class="flex space-x-2 overflow-x-auto custom-scrollbar pb-2"></div>
       </div>
 
       <!-- SELECCIÓN DE HORAS (12PM - 9PM) -->
       <div>
         <label class="text-xs font-bold text-zinc-300 block mb-2">2. Horarios Disponibles (12:00 PM - 9:00 PM):</label>
-        <div id="timeSlotsGrid" class="grid grid-cols-3 gap-2 min-h-[140px]">
-          <!-- Renderizado dinámico de horarios -->
-        </div>
+        <div id="timeSlotsGrid" class="grid grid-cols-3 gap-2 min-h-[140px]"></div>
       </div>
 
       <!-- MÉTODO DE PAGO -->
@@ -184,7 +175,7 @@
           </button>
         </div>
 
-        <!-- TARJETA CON DATOS BANCARIOS DEL BARBERO (SE MUESTRA AL ELEGIR TARJETA/TRANSFERENCIA) -->
+        <!-- TARJETA CON DATOS BANCARIOS DEL BARBERO -->
         <div id="bankDetailsCard" class="hidden bg-zinc-950 border border-amber-500/40 rounded-2xl p-3.5 space-y-2.5 shadow-inner">
           <div class="flex items-center justify-between border-b border-zinc-800/80 pb-2">
             <span class="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -223,7 +214,6 @@
   <!-- BARRA FLOTANTE DE CONFIRMACIÓN -->
   <div class="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800 p-4 shadow-2xl">
     <div class="max-w-md mx-auto space-y-3">
-      
       <div class="flex justify-between items-center text-xs">
         <div>
           <span class="text-zinc-400 block truncate max-w-[215px]" id="selectedSummary">Servicios: Ninguno</span>
@@ -239,7 +229,6 @@
         <i class="fa-brands fa-whatsapp text-xl"></i>
         <span>Confirmar Cita por WhatsApp</span>
       </button>
-
     </div>
   </div>
 
@@ -305,7 +294,6 @@
   <div id="adminDashboardModal" class="fixed inset-0 z-50 bg-zinc-950/95 backdrop-blur-md hidden overflow-y-auto p-4">
     <div class="max-w-md mx-auto bg-zinc-900 border border-amber-500/40 rounded-3xl p-5 shadow-2xl space-y-5 my-4">
       
-      <!-- Header Admin -->
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
         <div>
           <h3 class="font-cinzel text-base font-bold text-amber-400 flex items-center gap-2">
@@ -327,9 +315,7 @@
         <p class="text-[11px] text-zinc-400 leading-tight">
           Los días marcados en rojo quedarán bloqueados para que ningún cliente pueda agendar cita.
         </p>
-        <div id="adminPausedDaysList" class="grid grid-cols-4 gap-1.5 pt-1">
-          <!-- Renderizado dinámico -->
-        </div>
+        <div id="adminPausedDaysList" class="grid grid-cols-4 gap-1.5 pt-1"></div>
       </div>
 
       <!-- SECCIÓN PARA CONFIGURAR CUENTA BANCARIA / TARJETA -->
@@ -346,7 +332,6 @@
       <!-- Formulario para Agregar Nuevo Servicio o Promoción -->
       <div class="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800 space-y-3">
         <h4 class="text-xs font-bold text-amber-300 uppercase tracking-wider">➕ Agregar Promoción / Servicio</h4>
-        
         <div class="grid grid-cols-2 gap-2">
           <select id="newItemType" class="bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
             <option value="service">Servicio Individual</option>
@@ -354,11 +339,9 @@
           </select>
           <input type="number" id="newItemPrice" placeholder="Precio ($)" class="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         </div>
-
         <input type="text" id="newItemName" placeholder="Nombre (ej. Promo Fin de Semana)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemDesc" placeholder="Descripción (ej. Corte + Barba + Ceja)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemTag" placeholder="Etiqueta opcional (ej. OFERTA, NUEVO)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
-
         <button onclick="adminAddNewItem()" class="w-full gold-gradient-bg text-zinc-950 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-lg">
           Publicar en el Menú
         </button>
@@ -367,17 +350,13 @@
       <!-- Lista Editable de Servicios y Paquetes -->
       <div class="space-y-2">
         <h4 class="text-xs font-bold text-zinc-300 uppercase tracking-wider">✏️ Editar Precios o Eliminar</h4>
-        <div id="adminCatalogList" class="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1">
-          <!-- Renderizado dinámico -->
-        </div>
+        <div id="adminCatalogList" class="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1"></div>
       </div>
 
       <!-- Gestión Rápida de Horarios Ocupados del Día Actual -->
       <div class="space-y-2 border-t border-zinc-800 pt-3">
         <h4 class="text-xs font-bold text-zinc-300 uppercase tracking-wider">📅 Liberar Horarios (<span id="adminCurrentDayLabel"></span>)</h4>
-        <div id="adminSlotsList" class="flex flex-wrap gap-1.5">
-          <!-- Renderizado dinámico -->
-        </div>
+        <div id="adminSlotsList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <button onclick="saveAndBroadcastCatalog()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-xl flex items-center justify-center gap-2">
@@ -389,12 +368,9 @@
   </div>
 
   <script>
-    // CONTACTO PRINCIPAL CONFIGURADO
     const BARBER_PHONE = "5573437290";
-    // CONTRASEÑA DEL DUEÑO
     const ADMIN_PASS = "blacklion2026";
 
-    // CATÁLOGO POR DEFECTO DE SERVICIOS INDIVIDUALES
     const DEFAULT_SERVICES = [
       { id: 's1', name: 'Corte de Cabello', price: 150, icon: 'fa-scissors', desc: 'Corte profesional adaptado a tu estilo y fisonomía.' },
       { id: 's2', name: 'Barba', price: 80, icon: 'fa-user-ninja', desc: 'Perfilado, recorte y alineación precisa de barba.' },
@@ -403,7 +379,6 @@
       { id: 's5', name: 'Facial', price: 100, icon: 'fa-sparkles', desc: 'Exfoliación y limpieza facial para revitalizar tu piel.' }
     ];
 
-    // CATÁLOGO POR DEFECTO DE PAQUETES ESPECIALES
     const DEFAULT_PACKAGES = [
       { id: 'p1', name: 'Black', price: 240, desc: 'Corte de Cabello + Barba + Ceja', tag: 'Popular' },
       { id: 'p2', name: 'Lion', price: 280, desc: 'Corte de Cabello + Barba + Facial', tag: 'Recomendado' },
@@ -417,7 +392,6 @@
     let SERVICES = [...DEFAULT_SERVICES];
     let PACKAGES = [...DEFAULT_PACKAGES];
 
-    // HORARIOS DISPONIBLES DE 12:00 PM A 9:00 PM
     const TIME_SLOTS = [
       "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", 
       "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", 
@@ -441,7 +415,6 @@
     let reminderTimeoutId = null;
     let socket = null;
 
-    // INICIALIZACIÓN DE LA APLICACIÓN
     window.onload = async function() {
       loadCatalogLocal();
       loadPausedDaysLocal();
@@ -456,12 +429,10 @@
       renderTimeSlots();
       updateSummaryUI();
 
-      // Consultar estado real del servidor antes de habilitar citas
       await fetchServerState();
       initRenderSocket();
 
-      // Sincronización periódica cada 6 segundos y al volver a la pestaña
-      setInterval(fetchServerState, 6000);
+      setInterval(fetchServerState, 5000);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           fetchServerState();
@@ -469,11 +440,10 @@
       });
     };
 
-    // OBTENER ESTADO REAL DESDE EL SERVIDOR (EVITA HORARIOS FANTASMA)
     async function fetchServerState() {
       try {
         const res = await fetch('/api/state?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error('Error HTTP');
         const data = await res.json();
         isInitialSyncDone = true;
 
@@ -510,30 +480,41 @@
         renderTimeSlots();
         updateSummaryUI();
       } catch (e) {
-        console.warn("Reintentando conexión con servidor...");
+        if (!isInitialSyncDone) {
+          isInitialSyncDone = true;
+          renderTimeSlots();
+          updateSummaryUI();
+        }
       }
     }
 
-    // CONEXIÓN CON SERVIDOR NODE.JS EN RENDER VÍA SOCKET.IO
     function initRenderSocket() {
       try {
         if (typeof io !== 'undefined') {
           socket = io();
-
-          socket.on('connect', () => {
-            const badge = document.getElementById('syncBadge');
-            if (badge) {
-              badge.className = "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold";
-              badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>En Vivo</span>`;
-            }
-            fetchServerState();
-          });
 
           socket.on('initBookings', (serverBookings) => {
             if (serverBookings && typeof serverBookings === 'object') {
               cloudBookings = serverBookings;
               isInitialSyncDone = true;
               renderTimeSlots();
+              updateSummaryUI();
+            }
+          });
+
+          socket.on('bookingUpdated', (data) => {
+            if (data && data.dateRaw && data.timeSlot) {
+              addBookingToMemory(data.dateRaw, data.timeSlot);
+              renderTimeSlots();
+              updateSummaryUI();
+            }
+          });
+
+          socket.on('bookingCancelled', (data) => {
+            if (data && data.dateRaw && data.timeSlot) {
+              removeBookingFromMemory(data.dateRaw, data.timeSlot);
+              renderTimeSlots();
+              updateSummaryUI();
             }
           });
 
@@ -547,20 +528,6 @@
               renderDays();
               renderTimeSlots();
               updateSummaryUI();
-            }
-          });
-
-          socket.on('bookingUpdated', (data) => {
-            if (data && data.dateRaw && data.timeSlot) {
-              addBookingToMemory(data.dateRaw, data.timeSlot);
-              renderTimeSlots();
-            }
-          });
-
-          socket.on('bookingCancelled', (data) => {
-            if (data && data.dateRaw && data.timeSlot) {
-              removeBookingFromMemory(data.dateRaw, data.timeSlot);
-              renderTimeSlots();
             }
           });
 
@@ -582,9 +549,7 @@
             }
           });
         }
-      } catch (e) {
-        console.warn("Socket no disponible, operando con sincronización HTTP");
-      }
+      } catch (e) {}
     }
 
     function selectPaymentMethod(method) {
@@ -596,38 +561,42 @@
       if (method === 'Efectivo') {
         btnEfectivo.className = "py-2.5 px-3 rounded-xl border border-amber-400 bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all";
         btnTarjeta.className = "py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 text-xs font-bold flex items-center justify-center gap-2 transition-all";
-        bankCard.classList.add('hidden');
+        if (bankCard) bankCard.classList.add('hidden');
       } else {
         btnTarjeta.className = "py-2.5 px-3 rounded-xl border border-amber-400 bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all";
         btnEfectivo.className = "py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 text-xs font-bold flex items-center justify-center gap-2 transition-all";
-        renderBankDetailsUI();
-        bankCard.classList.remove('hidden');
+        if (bankCard) {
+          renderBankDetailsUI();
+          bankCard.classList.remove('hidden');
+        }
       }
     }
 
     function renderBankDetailsUI() {
-      const bankNameEl = document.getElementById('displayBankName');
+      const bankEl = document.getElementById('displayBankName');
       const holderEl = document.getElementById('displayBankHolder');
       const accountEl = document.getElementById('displayBankAccount');
 
-      if (bankNameEl) bankNameEl.innerText = bankInfo.bankName || "Pendiente por configurar";
+      if (bankEl) bankEl.innerText = bankInfo.bankName || "Pendiente por configurar";
       if (holderEl) holderEl.innerText = bankInfo.holderName || "The Black Lion Barber Shop";
-      if (accountEl) accountEl.innerText = bankInfo.accountNumber || "Solicitar al barbero por WhatsApp";
+      if (accountEl) accountEl.innerText = bankInfo.accountNumber || "Aún no registrada (pídela por WhatsApp)";
     }
 
     function copyBankAccount() {
       if (!bankInfo.accountNumber) {
-        showModal("Aún no hay un número de cuenta configurado. Puedes solicitarlo directamente al confirmar por WhatsApp.");
+        showModal("El barbero aún no ha registrado un número de cuenta. Puedes confirmarla por WhatsApp.");
         return;
       }
       navigator.clipboard.writeText(bankInfo.accountNumber).then(() => {
         const btn = document.getElementById('btnCopyAccount');
-        btn.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">¡Copiado!</span>`;
-        setTimeout(() => {
-          btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
-        }, 2000);
+        if (btn) {
+          btn.innerHTML = `<i class="fa-solid fa-check"></i><span>Copiado</span>`;
+          setTimeout(() => {
+            btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
+          }, 2000);
+        }
       }).catch(() => {
-        showModal(`Número de cuenta: ${bankInfo.accountNumber}`);
+        showModal("Cuenta / CLABE: " + bankInfo.accountNumber);
       });
     }
 
@@ -672,7 +641,6 @@
       } catch(e) {}
     }
 
-    // --- SISTEMA DE NOTIFICACIONES 35 MINUTOS ANTES ---
     function parseAppointmentDateTime(dateRaw, timeSlot) {
       const [year, month, day] = dateRaw.split('-').map(Number);
       const [timePart, modifier] = timeSlot.split(' ');
@@ -691,7 +659,6 @@
       const reminderTime = new Date(apptDate.getTime() - 35 * 60 * 1000);
       const now = new Date();
       const delayMs = reminderTime.getTime() - now.getTime();
-
       const statusEl = document.getElementById('reminderStatusText');
 
       if (delayMs <= 0) {
@@ -700,25 +667,40 @@
       }
 
       const reminderHourStr = reminderTime.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-      if (statusEl) statusEl.innerText = `Notificación lista a las ${reminderHourStr} (35 min antes)`;
+      if (statusEl) statusEl.innerText = `Alerta lista a las ${reminderHourStr} (35 min antes)`;
 
-      if ("Notification" in window) {
-        if (Notification.permission === "default") {
-          Notification.requestPermission();
-        }
-
-        if (delayMs < 2147483647) {
-          reminderTimeoutId = setTimeout(() => {
-            if (Notification.permission === "granted") {
-              new Notification("🦁 Recordatorio - The Black Lion Barber Shop", {
-                body: `¡Hola ${booking.clientName}! Tu cita es en 35 minutos (${booking.timeSlot}). ¡Te esperamos!`,
-                icon: "https://cdn-icons-png.flaticon.com/512/1057/1057370.png"
-              });
-            }
-            showModal(`⏰ ¡Recordatorio! Tu cita en The Black Lion Barber Shop es en 35 minutos (${booking.timeSlot}).`);
-          }, delayMs);
-        }
+      const btnNotif = document.getElementById('btnEnableNotif');
+      if (btnNotif && "Notification" in window && Notification.permission === "granted") {
+        btnNotif.classList.add('hidden');
       }
+
+      if ("Notification" in window && delayMs < 2147483647) {
+        reminderTimeoutId = setTimeout(() => {
+          if (Notification.permission === "granted") {
+            new Notification("🦁 Recordatorio - The Black Lion Barber Shop", {
+              body: `¡Hola ${booking.clientName}! Tu cita es en 35 minutos (${booking.timeSlot}). ¡Te esperamos!`,
+              icon: "https://cdn-icons-png.flaticon.com/512/1057/1057370.png"
+            });
+          }
+          showModal(`⏰ ¡Recordatorio! Tu cita en The Black Lion Barber Shop es en 35 minutos (${booking.timeSlot}).`);
+        }, delayMs);
+      }
+    }
+
+    async function requestNotificationPermissionManual() {
+      if (!("Notification" in window)) {
+        showModal("Tu navegador no soporta alertas web, usa el botón '+ Calendario' para recibir la alarma 35 min antes.");
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          showModal("✅ ¡Notificaciones activadas! Te avisaremos 35 minutos antes de tu cita.");
+          if (myActiveBooking) scheduleBrowserNotification(myActiveBooking);
+        } else {
+          showModal("Permiso denegado en el navegador. Te recomendamos usar el botón '+ Calendario' para que tu teléfono te avise 35 min antes.");
+        }
+      } catch (e) {}
     }
 
     function downloadCalendarReminder() {
@@ -726,9 +708,7 @@
       const start = parseAppointmentDateTime(myActiveBooking.dateRaw, myActiveBooking.timeSlot);
       const end = new Date(start.getTime() + 45 * 60 * 1000);
 
-      const formatICSDate = (d) => {
-        return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      };
+      const formatICSDate = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
       const icsContent = [
         "BEGIN:VCALENDAR",
@@ -799,8 +779,10 @@
 
       if (reminderTimeoutId) clearTimeout(reminderTimeoutId);
 
-      // 1. Liberar horario en servidor vía HTTP y Socket
       removeBookingFromMemory(dateRaw, timeSlot);
+      if (socket && socket.connected) {
+        socket.emit('cancelBooking', { dateRaw, timeSlot });
+      }
       try {
         await fetch('/api/cancel', {
           method: 'POST',
@@ -809,18 +791,12 @@
         });
       } catch (e) {}
 
-      if (socket && socket.connected) {
-        socket.emit('cancelBooking', { dateRaw, timeSlot });
-      }
-
-      // 2. Limpiar cita activa del navegador del cliente
       localStorage.removeItem('black_lion_my_booking');
       myActiveBooking = null;
       renderActiveBookingCard();
       closeCancelModal();
       renderTimeSlots();
 
-      // 3. Preparar mensaje de WhatsApp notificando cancelación
       let msg = `❌ *CANCELACIÓN DE CITA - THE BLACK LION BARBER SHOP* ❌\n\n`;
       msg += `👤 *Cliente:* ${clientName}\n`;
       msg += `📞 *Teléfono:* ${clientPhone}\n`;
@@ -830,9 +806,7 @@
       msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
-      window.open(waUrl, '_blank');
-
-      showModal("Tu cita ha sido cancelada y el horario vuelve a estar disponible en la página.");
+      window.location.href = waUrl;
     }
 
     function loadCatalogLocal() {
@@ -1077,6 +1051,9 @@
             selectedTimeSlot = slot;
             renderTimeSlots();
             updateSummaryUI();
+            if ("Notification" in window && Notification.permission === "default") {
+              Notification.requestPermission().catch(() => {});
+            }
           };
         } else if (isSel) {
           selectedTimeSlot = null;
@@ -1146,21 +1123,25 @@
 
       const btnConfirm = document.getElementById('btnConfirm');
       btnConfirm.disabled = true;
+      btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-lg"></i><span>Apartando horario...</span>`;
 
-      // 1. Verificar y bloquear horario directamente en el servidor antes de confirmar
+      const slotToBook = selectedTimeSlot;
+      const dateToBook = selectedDate;
+
       try {
         const res = await fetch('/api/book', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            dateRaw: selectedDate.raw,
-            timeSlot: selectedTimeSlot,
+            dateRaw: dateToBook.raw,
+            timeSlot: slotToBook,
             clientName: name
           })
         });
 
         const result = await res.json();
         if (!res.ok) {
+          btnConfirm.innerHTML = `<i class="fa-brands fa-whatsapp text-xl"></i><span>Confirmar Cita por WhatsApp</span>`;
           showModal(result.error || "Este horario ya fue ocupado por otro cliente. Elige otra hora.");
           selectedTimeSlot = null;
           await fetchServerState();
@@ -1171,29 +1152,21 @@
           cloudBookings = result.bookings;
         }
       } catch (e) {
-        showModal("No se pudo conectar con el servidor para apartar tu hora. Verifica tu conexión a internet e intenta de nuevo.");
-        btnConfirm.disabled = false;
-        return;
+        if (socket && socket.connected) {
+          socket.emit('newBooking', { dateRaw: dateToBook.raw, timeSlot: slotToBook, clientName: name });
+        }
       }
 
-      // Solicitar permiso de notificación al navegador
-      if ("Notification" in window && Notification.permission === "default") {
-        try {
-          await Notification.requestPermission();
-        } catch(e) {}
-      }
-
-      addBookingToMemory(selectedDate.raw, selectedTimeSlot);
+      addBookingToMemory(dateToBook.raw, slotToBook);
 
       const servicesNames = selectedServices.map(s => s.name).join(', ');
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');
       const total = selectedServices.reduce((sum, item) => sum + item.price, 0);
 
-      // Guardar cita activa y programar notificación 35 minutos antes
       myActiveBooking = {
-        dateRaw: selectedDate.raw,
-        dateLabel: selectedDate.label,
-        timeSlot: selectedTimeSlot,
+        dateRaw: dateToBook.raw,
+        dateLabel: dateToBook.label,
+        timeSlot: slotToBook,
         clientName: name,
         clientPhone: phone,
         servicesList: servicesNames,
@@ -1206,12 +1179,11 @@
       renderActiveBookingCard();
       scheduleBrowserNotification(myActiveBooking);
 
-      // Abrir WhatsApp con los detalles
       let msg = `🦁 *RESERVACIÓN DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n`;
       msg += `👤 *Cliente:* ${name}\n`;
       msg += `📞 *Teléfono:* ${phone}\n`;
-      msg += `📅 *Día:* ${selectedDate.label}\n`;
-      msg += `⏰ *Hora:* ${selectedTimeSlot}\n`;
+      msg += `📅 *Día:* ${dateToBook.label}\n`;
+      msg += `⏰ *Hora:* ${slotToBook}\n`;
       msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n\n`;
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
       msg += `💰 *Total Estimado:* $${total}\n`;
@@ -1219,11 +1191,13 @@
       msg += `Solicito confirmación de mi reservación. ¡Muchas gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
-      window.open(waUrl, '_blank');
-
+      
       selectedTimeSlot = null;
       renderTimeSlots();
       updateSummaryUI();
+      btnConfirm.innerHTML = `<i class="fa-brands fa-whatsapp text-xl"></i><span>Confirmar Cita por WhatsApp</span>`;
+
+      window.location.href = waUrl;
     }
 
     // --- FUNCIONES DEL PANEL DE ADMINISTRADOR (DUEÑO) ---
