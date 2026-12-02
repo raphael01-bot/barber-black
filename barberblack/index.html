@@ -342,7 +342,7 @@
         <input type="text" id="newItemName" placeholder="Nombre (ej. Promo Fin de Semana)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemDesc" placeholder="Descripción (ej. Corte + Barba + Ceja)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemTag" placeholder="Etiqueta opcional (ej. OFERTA, NUEVO)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
-        <button onclick="adminAddNewItem()" class="w-full gold-gradient-bg text-zinc-950 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-lg">
+        <button type="button" onclick="adminAddNewItem()" class="w-full gold-gradient-bg text-zinc-950 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-lg">
           Publicar en el Menú
         </button>
       </div>
@@ -359,7 +359,7 @@
         <div id="adminSlotsList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <button onclick="saveAndBroadcastCatalog()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-xl flex items-center justify-center gap-2">
+      <button type="button" onclick="saveAndBroadcastCatalog()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-xl flex items-center justify-center gap-2">
         <i class="fa-solid fa-cloud-arrow-up"></i>
         <span>Guardar y Actualizar para Todos</span>
       </button>
@@ -406,6 +406,7 @@
     let cloudBookings = {};
     let pausedDays = [];
     let isInitialSyncDone = false;
+    let isAdminPanelOpen = false;
     let bankInfo = {
       bankName: "Pendiente por configurar",
       holderName: "The Black Lion Barber Shop",
@@ -456,24 +457,26 @@
         if (data.bookings && typeof data.bookings === 'object') {
           cloudBookings = data.bookings;
         }
-        if (Array.isArray(data.pausedDays)) {
-          pausedDays = data.pausedDays;
-          savePausedDaysLocal();
-          if (selectedDate && pausedDays.includes(selectedDate.raw)) {
-            selectedTimeSlot = null;
+        if (!isAdminPanelOpen) {
+          if (Array.isArray(data.pausedDays)) {
+            pausedDays = data.pausedDays;
+            savePausedDaysLocal();
+            if (selectedDate && pausedDays.includes(selectedDate.raw)) {
+              selectedTimeSlot = null;
+            }
           }
-        }
-        if (data.catalog && Array.isArray(data.catalog.services) && Array.isArray(data.catalog.packages)) {
-          SERVICES = data.catalog.services;
-          PACKAGES = data.catalog.packages;
-          saveCatalogLocal();
-          renderServices();
-          renderPackages();
-        }
-        if (data.bankInfo && typeof data.bankInfo === 'object') {
-          bankInfo = { ...bankInfo, ...data.bankInfo };
-          saveBankInfoLocal();
-          renderBankDetailsUI();
+          if (data.catalog && Array.isArray(data.catalog.services) && Array.isArray(data.catalog.packages)) {
+            SERVICES = data.catalog.services;
+            PACKAGES = data.catalog.packages;
+            saveCatalogLocal();
+            renderServices();
+            renderPackages();
+          }
+          if (data.bankInfo && typeof data.bankInfo === 'object') {
+            bankInfo = { ...bankInfo, ...data.bankInfo };
+            saveBankInfoLocal();
+            renderBankDetailsUI();
+          }
         }
 
         renderDays();
@@ -519,7 +522,7 @@
           });
 
           socket.on('pausedDaysUpdated', (serverPausedDays) => {
-            if (Array.isArray(serverPausedDays)) {
+            if (!isAdminPanelOpen && Array.isArray(serverPausedDays)) {
               pausedDays = serverPausedDays;
               savePausedDaysLocal();
               if (selectedDate && pausedDays.includes(selectedDate.raw)) {
@@ -532,7 +535,7 @@
           });
 
           socket.on('catalogUpdated', (catalog) => {
-            if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
+            if (!isAdminPanelOpen && catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
               SERVICES = catalog.services;
               PACKAGES = catalog.packages;
               saveCatalogLocal();
@@ -542,7 +545,7 @@
           });
 
           socket.on('bankInfoUpdated', (serverBankInfo) => {
-            if (serverBankInfo && typeof serverBankInfo === 'object') {
+            if (!isAdminPanelOpen && serverBankInfo && typeof serverBankInfo === 'object') {
               bankInfo = { ...bankInfo, ...serverBankInfo };
               saveBankInfoLocal();
               renderBankDetailsUI();
@@ -1222,6 +1225,7 @@
     }
 
     function openAdminDashboard() {
+      isAdminPanelOpen = true;
       renderAdminPausedDaysList();
       document.getElementById('adminBankName').value = bankInfo.bankName === "Pendiente por configurar" ? "" : (bankInfo.bankName || "");
       document.getElementById('adminBankHolder').value = bankInfo.holderName || "";
@@ -1232,7 +1236,9 @@
     }
 
     function closeAdminDashboard() {
+      isAdminPanelOpen = false;
       document.getElementById('adminDashboardModal').classList.add('hidden');
+      fetchServerState();
     }
 
     function renderAdminPausedDaysList() {
@@ -1243,6 +1249,7 @@
       daysList.forEach(d => {
         const isPaused = pausedDays.includes(d.raw);
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.onclick = () => adminTogglePauseDay(d.raw);
         btn.className = `p-2 rounded-xl border text-center transition-all ${
           isPaused
@@ -1302,7 +1309,7 @@
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-zinc-400">$</span>
             <input type="number" value="${item.price}" onchange="adminUpdatePrice('${item.category}', '${item.id}', this.value)" class="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-amber-400 font-bold text-right">
-            <button onclick="adminDeleteItem('${item.category}', '${item.id}')" class="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-all">
+            <button type="button" onclick="adminDeleteItem('${item.category}', '${item.id}')" class="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-all">
               <i class="fa-solid fa-trash text-[10px]"></i>
             </button>
           </div>
@@ -1320,18 +1327,32 @@
         const item = PACKAGES.find(p => p.id === id);
         if (item) item.price = priceNum;
       }
+      saveCatalogLocal();
     }
 
-    function adminDeleteItem(category, id) {
+    async function adminDeleteItem(category, id) {
       if (category === 'service') {
         SERVICES = SERVICES.filter(s => s.id !== id);
       } else {
         PACKAGES = PACKAGES.filter(p => p.id !== id);
       }
+      saveCatalogLocal();
       renderAdminCatalogList();
+      renderServices();
+      renderPackages();
+
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            catalog: { services: SERVICES, packages: PACKAGES }
+          })
+        });
+      } catch(e) {}
     }
 
-    function adminAddNewItem() {
+    async function adminAddNewItem() {
       const type = document.getElementById('newItemType').value;
       const name = document.getElementById('newItemName').value.trim();
       const price = parseFloat(document.getElementById('newItemPrice').value);
@@ -1367,7 +1388,23 @@
       document.getElementById('newItemDesc').value = '';
       document.getElementById('newItemTag').value = '';
 
+      saveCatalogLocal();
       renderAdminCatalogList();
+      renderServices();
+      renderPackages();
+
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            catalog: { services: SERVICES, packages: PACKAGES }
+          })
+        });
+        showModal(`✅ "${name}" ($${price}) ya quedó guardado y publicado en el menú.`);
+      } catch(e) {
+        showModal(`✅ "${name}" agregado al menú local.`);
+      }
     }
 
     function renderAdminSlotsList() {
@@ -1386,6 +1423,7 @@
 
       bookedSlots.forEach(slot => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.onclick = () => adminFreeSlot(selectedDate.raw, slot);
         btn.className = "bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-emerald-500/20 hover:border-emerald-500 hover:text-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all";
         btn.innerHTML = `<span>${slot}</span> <i class="fa-solid fa-unlock text-[9px]"></i>`;
