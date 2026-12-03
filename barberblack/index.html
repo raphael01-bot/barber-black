@@ -272,24 +272,25 @@
     </div>
   </div>
 
-  <!-- MODAL DE CONFIRMACIÓN DE CANCELACIÓN -->
-  <div id="cancelConfirmModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-rose-500/40 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
-      <div class="w-12 h-12 bg-rose-500/20 border border-rose-500/40 rounded-full flex items-center justify-center mx-auto text-rose-400 text-xl">
-        <i class="fa-solid fa-calendar-xmark"></i>
+  <!-- MODAL DE AVISO OBLIGATORIO AL AGENDAR (CONFIRMACIÓN 1 HORA ANTES) -->
+  <div id="bookingReminderNoticeModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border-2 border-amber-400/70 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
+      <div class="w-14 h-14 bg-amber-500/20 border border-amber-400/50 rounded-full flex items-center justify-center mx-auto text-amber-400 text-2xl">
+        <i class="fa-solid fa-clock"></i>
       </div>
-      <h3 class="font-cinzel text-lg font-bold text-rose-400">¿Cancelar tu Cita?</h3>
-      <p class="text-xs text-zinc-300 leading-relaxed">
-        El horario volverá a aparecer como <strong>Disponible</strong> para otros clientes y se abrirá WhatsApp para notificar a la barbería.
-      </p>
-      <div class="flex gap-2">
-        <button onclick="closeCancelModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-2.5 rounded-xl text-xs">
-          Volver
-        </button>
-        <button onclick="executeCancelAppointment()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs">
-          Sí, Cancelar
-        </button>
+      <div class="space-y-2">
+        <h3 class="font-cinzel text-lg font-bold text-amber-400">¡Cita Apartada!</h3>
+        <p class="text-xs text-zinc-200 leading-relaxed">
+          ⚠️ <strong class="text-amber-300">Importante:</strong> Debes ingresar a este sitio web <strong class="text-white underline">1 hora antes</strong> de tu cita (<span id="noticeSlotTime" class="text-amber-400 font-bold"></span>) para presionar el botón de <strong class="text-emerald-400">Confirmar Asistencia</strong>.
+        </p>
+        <p class="text-[11px] text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 leading-snug">
+          Si no confirmas en esa ventana de 15 minutos, <strong>tu cita quedará cancelada</strong> y el horario se liberará automáticamente para otro cliente.
+        </p>
       </div>
+      <button type="button" onclick="proceedToWhatsAppAfterNotice()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all">
+        <i class="fa-brands fa-whatsapp text-base"></i>
+        <span>Entendido, Enviar a WhatsApp</span>
+      </button>
     </div>
   </div>
 
@@ -457,6 +458,7 @@
       accountNumber: ""
     };
     let myActiveBooking = null;
+    let pendingWhatsAppUrl = null;
     let reminderIntervalId = null;
     let oneHourNotifSent = false;
     let socket = null;
@@ -1474,27 +1476,18 @@
       updateSummaryUI();
       btnConfirm.innerHTML = `<i class="fa-brands fa-whatsapp text-xl"></i><span>Confirmar Cita por WhatsApp</span>`;
 
-      window.location.href = waUrl;
+      pendingWhatsAppUrl = waUrl;
+      const noticeTimeEl = document.getElementById('noticeSlotTime');
+      if (noticeTimeEl) noticeTimeEl.innerText = `${dateToBook.label} - ${slotToBook}`;
+      document.getElementById('bookingReminderNoticeModal').classList.remove('hidden');
     }
 
-    // --- FUNCIONES DEL PANEL DE ADMINISTRADOR (DUEÑO) ---
-    function openAdminAuth() {
-      document.getElementById('adminPasswordInput').value = '';
-      document.getElementById('adminAuthError').classList.add('hidden');
-      document.getElementById('adminAuthModal').classList.remove('hidden');
-    }
-
-    function closeAdminAuth() {
-      document.getElementById('adminAuthModal').classList.add('hidden');
-    }
-
-    function verifyAdminPassword() {
-      const input = document.getElementById('adminPasswordInput').value;
-      if (input === ADMIN_PASS) {
-        closeAdminAuth();
-        openAdminDashboard();
-      } else {
-        document.getElementById('adminAuthError').classList.remove('hidden');
+    function proceedToWhatsAppAfterNotice() {
+      document.getElementById('bookingReminderNoticeModal').classList.add('hidden');
+      if (pendingWhatsAppUrl) {
+        const url = pendingWhatsAppUrl;
+        pendingWhatsAppUrl = null;
+        window.location.href = url;
       }
     }
 
