@@ -70,7 +70,7 @@
       </div>
       <div class="flex items-center gap-1 text-amber-400 font-semibold flex-shrink-0">
         <i class="fa-solid fa-clock"></i>
-        <span>12 PM - 9 PM</span>
+        <span id="headerHoursBadge">12 PM - 9 PM</span>
       </div>
     </div>
   </header>
@@ -85,8 +85,8 @@
           <i class="fa-solid fa-calendar-check"></i>
           <span>Tu Cita Reservada</span>
         </div>
-        <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold">
-          Confirmada
+        <span id="bookingStatusBadge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold">
+          Pendiente de Confirmar (1h antes)
         </span>
       </div>
       <div class="text-xs text-zinc-300 space-y-1 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
@@ -94,12 +94,33 @@
         <p><strong class="text-zinc-400">Día y Hora:</strong> <span id="myBookingDateTime" class="text-amber-400 font-bold"></span></p>
         <p><strong class="text-zinc-400">Servicios:</strong> <span id="myBookingServices" class="text-zinc-200"></span></p>
         <p><strong class="text-zinc-400">Método de Pago:</strong> <span id="myBookingPayment" class="text-emerald-400 font-semibold"></span></p>
+        <p><strong class="text-zinc-400">Chances usadas:</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
       </div>
 
-      <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+      <!-- BLOQUE DE CONFIRMACIÓN 1 HORA ANTES (VENTANA DE 15 MINUTOS) -->
+      <div id="attendanceConfirmBox" class="hidden bg-emerald-950/40 border-2 border-emerald-500 rounded-xl p-3 space-y-2.5 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-emerald-300 uppercase flex items-center gap-1.5">
+            <i class="fa-solid fa-bell animate-bounce"></i> ¡Hora de Confirmar!
+          </span>
+          <span id="confirmCountdownTimer" class="bg-rose-600 text-white text-[11px] font-mono font-black px-2 py-0.5 rounded-lg">
+            15:00
+          </span>
+        </div>
+        <p class="text-[11px] text-zinc-200 leading-snug">
+          Tu cita es en menos de 1 hora. Confirma tu asistencia antes de que acaben los 15 minutos o el horario se liberará automáticamente.
+        </p>
+        <button type="button" onclick="confirmAttendanceNow()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95">
+          <i class="fa-brands fa-whatsapp text-base"></i>
+          <span>Sí, Confirmar Asistencia Ahora</span>
+        </button>
+      </div>
+
+      <!-- ESTADO DEL RECORDATORIO 1 HORA ANTES -->
+      <div id="reminderInfoBar" class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-[11px] text-amber-300">
           <i class="fa-solid fa-bell text-amber-400 animate-pulse"></i>
-          <span id="reminderStatusText">Alerta programada 35 min antes</span>
+          <span id="reminderStatusText">Alerta 1 hora antes para confirmar</span>
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0">
           <button onclick="requestNotificationPermissionManual()" id="btnEnableNotif" class="bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-lg text-[10px] font-bold transition-all">
@@ -155,9 +176,14 @@
         <div id="daysContainer" class="flex space-x-2 overflow-x-auto custom-scrollbar pb-2"></div>
       </div>
 
-      <!-- SELECCIÓN DE HORAS (12PM - 9PM) -->
+      <!-- SELECCIÓN DE HORAS -->
       <div>
-        <label class="text-xs font-bold text-zinc-300 block mb-2">2. Horarios Disponibles (12:00 PM - 9:00 PM):</label>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-bold text-zinc-300">2. Horarios Disponibles:</label>
+          <span id="chancesCounterBadge" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg">
+            Chances: 2 disponibles
+          </span>
+        </div>
         <div id="timeSlotsGrid" class="grid grid-cols-3 gap-2 min-h-[140px]"></div>
       </div>
 
@@ -204,7 +230,7 @@
         <input type="tel" id="clientPhone" placeholder="Teléfono de contacto" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
         <p class="text-[10px] text-zinc-400 flex items-center gap-1.5 pt-1">
           <i class="fa-solid fa-bell text-amber-400"></i>
-          <span>Te enviaremos una notificación de recordatorio 35 minutos antes de tu cita.</span>
+          <span>1 hora antes te llegará una notificación; tendrás 15 min para confirmar o se liberará tu lugar.</span>
         </p>
       </div>
     </section>
@@ -318,6 +344,21 @@
         <div id="adminPausedDaysList" class="grid grid-cols-4 gap-1.5 pt-1"></div>
       </div>
 
+      <!-- SECCIÓN PARA PERSONALIZAR HORARIOS DE TRABAJO -->
+      <div class="bg-zinc-950 p-3.5 rounded-2xl border border-amber-500/30 space-y-2.5">
+        <h4 class="text-xs font-bold text-amber-300 uppercase tracking-wider">⏰ Horarios de Trabajo</h4>
+        <p class="text-[11px] text-zinc-400 leading-tight">
+          Agrega las horas que quieras abrir (ej. 09:00 AM, 10:30 AM) o elimina las que no trabajes.
+        </p>
+        <div class="flex gap-1.5">
+          <input type="time" id="adminNewTimeInput" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+          <button type="button" onclick="adminAddTimeSlot()" class="gold-gradient-bg text-zinc-950 font-black px-3.5 py-2 rounded-xl text-xs uppercase">
+            + Agregar
+          </button>
+        </div>
+        <div id="adminCustomTimeSlotsList" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
       <!-- SECCIÓN PARA CONFIGURAR CUENTA BANCARIA / TARJETA -->
       <div class="bg-zinc-950 p-3.5 rounded-2xl border border-amber-500/30 space-y-2.5">
         <h4 class="text-xs font-bold text-amber-300 uppercase tracking-wider">💳 Datos de Cuenta / Transferencia</h4>
@@ -368,7 +409,7 @@
   </div>
 
   <script>
-    const BARBER_PHONE = "5620956435";
+    const BARBER_PHONE = "5573437290";
     const ADMIN_PASS = "blacklion2026";
 
     const DEFAULT_SERVICES = [
@@ -392,11 +433,14 @@
     let SERVICES = [...DEFAULT_SERVICES];
     let PACKAGES = [...DEFAULT_PACKAGES];
 
-    const TIME_SLOTS = [
+    const DEFAULT_TIME_SLOTS = [
       "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", 
       "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", 
       "08:00 PM", "09:00 PM"
     ];
+
+    let TIME_SLOTS = [...DEFAULT_TIME_SLOTS];
+    const MAX_BOOKING_CHANCES = 2;
 
     let selectedServices = [];
     let selectedDate = null;
@@ -413,11 +457,13 @@
       accountNumber: ""
     };
     let myActiveBooking = null;
-    let reminderTimeoutId = null;
+    let reminderIntervalId = null;
+    let oneHourNotifSent = false;
     let socket = null;
 
     window.onload = async function() {
       loadCatalogLocal();
+      loadTimeSlotsLocal();
       loadPausedDaysLocal();
       loadBankInfoLocal();
       generateDays();
@@ -425,6 +471,7 @@
       renderPackages();
       renderDays();
       renderBankDetailsUI();
+      updateChancesBadge();
       loadMyActiveBooking();
       
       renderTimeSlots();
@@ -437,6 +484,7 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           fetchServerState();
+          checkAttendanceWindow();
         }
       });
     };
@@ -456,8 +504,14 @@
 
         if (data.bookings && typeof data.bookings === 'object') {
           cloudBookings = data.bookings;
+          syncMyActiveBookingStatusFromCloud();
         }
         if (!isAdminPanelOpen) {
+          if (Array.isArray(data.timeSlots) && data.timeSlots.length > 0) {
+            TIME_SLOTS = data.timeSlots;
+            saveTimeSlotsLocal();
+            updateHeaderHoursBadge();
+          }
           if (Array.isArray(data.pausedDays)) {
             pausedDays = data.pausedDays;
             savePausedDaysLocal();
@@ -500,6 +554,7 @@
             if (serverBookings && typeof serverBookings === 'object') {
               cloudBookings = serverBookings;
               isInitialSyncDone = true;
+              syncMyActiveBookingStatusFromCloud();
               renderTimeSlots();
               updateSummaryUI();
             }
@@ -507,7 +562,7 @@
 
           socket.on('bookingUpdated', (data) => {
             if (data && data.dateRaw && data.timeSlot) {
-              addBookingToMemory(data.dateRaw, data.timeSlot);
+              addBookingToMemory(data.dateRaw, data.timeSlot, data.confirmed);
               renderTimeSlots();
               updateSummaryUI();
             }
@@ -516,6 +571,19 @@
           socket.on('bookingCancelled', (data) => {
             if (data && data.dateRaw && data.timeSlot) {
               removeBookingFromMemory(data.dateRaw, data.timeSlot);
+              if (myActiveBooking && myActiveBooking.dateRaw === data.dateRaw && myActiveBooking.timeSlot === data.timeSlot) {
+                clearExpiredOrCancelledMyBooking(data.reason === 'timeout' ? "⏰ Tu cita se liberó automáticamente porque pasaron los 15 minutos sin confirmar asistencia." : null);
+              }
+              renderTimeSlots();
+              updateSummaryUI();
+            }
+          });
+
+          socket.on('timeSlotsUpdated', (serverSlots) => {
+            if (!isAdminPanelOpen && Array.isArray(serverSlots) && serverSlots.length > 0) {
+              TIME_SLOTS = serverSlots;
+              saveTimeSlotsLocal();
+              updateHeaderHoursBadge();
               renderTimeSlots();
               updateSummaryUI();
             }
@@ -590,31 +658,108 @@
         showModal("El barbero aún no ha registrado un número de cuenta. Puedes confirmarla por WhatsApp.");
         return;
       }
-      navigator.clipboard.writeText(bankInfo.accountNumber).then(() => {
-        const btn = document.getElementById('btnCopyAccount');
-        if (btn) {
-          btn.innerHTML = `<i class="fa-solid fa-check"></i><span>Copiado</span>`;
-          setTimeout(() => {
-            btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
-          }, 2000);
+      try {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = bankInfo.accountNumber;
+        tempInput.style.position = "fixed";
+        tempInput.style.opacity = "0";
+        document.body.appendChild(tempInput);
+        tempInput.focus();
+        tempInput.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(tempInput);
+
+        if (copied) {
+          const btn = document.getElementById('btnCopyAccount');
+          if (btn) {
+            btn.innerHTML = `<i class="fa-solid fa-check"></i><span>Copiado</span>`;
+            setTimeout(() => {
+              btn.innerHTML = `<i class="fa-regular fa-copy"></i><span>Copiar</span>`;
+            }, 2000);
+          }
+        } else {
+          showModal("Cuenta / CLABE: " + bankInfo.accountNumber);
         }
-      }).catch(() => {
+      } catch (err) {
         showModal("Cuenta / CLABE: " + bankInfo.accountNumber);
-      });
+      }
     }
 
-    function addBookingToMemory(dateRaw, timeSlot) {
+    function addBookingToMemory(dateRaw, timeSlot, confirmed = false) {
       if (!cloudBookings[dateRaw]) {
         cloudBookings[dateRaw] = [];
       }
-      if (!cloudBookings[dateRaw].includes(timeSlot)) {
-        cloudBookings[dateRaw].push(timeSlot);
+      const existing = cloudBookings[dateRaw].find(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
+      if (!existing) {
+        cloudBookings[dateRaw].push({ slot: timeSlot, confirmed: !!confirmed, createdAt: Date.now() });
+      } else if (typeof existing === 'object') {
+        existing.confirmed = !!confirmed;
       }
     }
 
     function removeBookingFromMemory(dateRaw, timeSlot) {
       if (cloudBookings[dateRaw]) {
-        cloudBookings[dateRaw] = cloudBookings[dateRaw].filter(slot => slot !== timeSlot);
+        cloudBookings[dateRaw] = cloudBookings[dateRaw].filter(item => (typeof item === 'string' ? item : item.slot) !== timeSlot);
+      }
+    }
+
+    function getBookedSlotNames(dateRaw) {
+      const list = cloudBookings[dateRaw] || [];
+      return list.map(item => typeof item === 'string' ? item : item.slot);
+    }
+
+    function getBookingAttemptsCount() {
+      try {
+        return parseInt(localStorage.getItem('black_lion_booking_attempts') || '0', 10) || 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function incrementBookingAttempts() {
+      const next = getBookingAttemptsCount() + 1;
+      try {
+        localStorage.setItem('black_lion_booking_attempts', String(next));
+      } catch (e) {}
+      updateChancesBadge();
+      return next;
+    }
+
+    function updateChancesBadge() {
+      const used = getBookingAttemptsCount();
+      const remaining = Math.max(0, MAX_BOOKING_CHANCES - used);
+      const badge = document.getElementById('chancesCounterBadge');
+      if (badge) {
+        badge.innerText = remaining > 0 ? `Chances: ${remaining} de ${MAX_BOOKING_CHANCES}` : `Sin chances (0/${MAX_BOOKING_CHANCES})`;
+        badge.className = remaining > 0
+          ? "text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg"
+          : "text-[10px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-lg";
+      }
+    }
+
+    function loadTimeSlotsLocal() {
+      try {
+        const saved = localStorage.getItem('black_lion_time_slots');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) TIME_SLOTS = parsed;
+        }
+      } catch(e) {}
+      updateHeaderHoursBadge();
+    }
+
+    function saveTimeSlotsLocal() {
+      try {
+        localStorage.setItem('black_lion_time_slots', JSON.stringify(TIME_SLOTS));
+      } catch(e) {}
+    }
+
+    function updateHeaderHoursBadge() {
+      const badge = document.getElementById('headerHoursBadge');
+      if (badge && TIME_SLOTS.length > 0) {
+        const first = TIME_SLOTS[0].replace(':00', '');
+        const last = TIME_SLOTS[TIME_SLOTS.length - 1].replace(':00', '');
+        badge.innerText = `${first} - ${last}`;
       }
     }
 
@@ -655,53 +800,158 @@
       return new Date(year, month - 1, day, hours, minutes, 0);
     }
 
-    function scheduleBrowserNotification(booking) {
-      if (reminderTimeoutId) clearTimeout(reminderTimeoutId);
+    function syncMyActiveBookingStatusFromCloud() {
+      if (!myActiveBooking) return;
+      const dayList = cloudBookings[myActiveBooking.dateRaw] || [];
+      const found = dayList.find(item => (typeof item === 'string' ? item : item.slot) === myActiveBooking.timeSlot);
 
-      const apptDate = parseAppointmentDateTime(booking.dateRaw, booking.timeSlot);
-      const reminderTime = new Date(apptDate.getTime() - 35 * 60 * 1000);
-      const now = new Date();
-      const delayMs = reminderTime.getTime() - now.getTime();
-      const statusEl = document.getElementById('reminderStatusText');
-
-      if (delayMs <= 0) {
-        if (statusEl) statusEl.innerText = "Tu cita es en menos de 35 minutos";
+      if (!found && isInitialSyncDone) {
+        clearExpiredOrCancelledMyBooking(null);
         return;
       }
 
-      const reminderHourStr = reminderTime.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-      if (statusEl) statusEl.innerText = `Alerta lista a las ${reminderHourStr} (35 min antes)`;
+      if (found && typeof found === 'object' && found.confirmed && !myActiveBooking.confirmed) {
+        myActiveBooking.confirmed = true;
+        try {
+          localStorage.setItem('black_lion_my_booking', JSON.stringify(myActiveBooking));
+        } catch(e) {}
+        renderActiveBookingCard();
+      }
+    }
 
-      const btnNotif = document.getElementById('btnEnableNotif');
-      if (btnNotif && "Notification" in window && Notification.permission === "granted") {
-        btnNotif.classList.add('hidden');
+    function clearExpiredOrCancelledMyBooking(alertMsg) {
+      if (reminderIntervalId) clearInterval(reminderIntervalId);
+      localStorage.removeItem('black_lion_my_booking');
+      myActiveBooking = null;
+      oneHourNotifSent = false;
+      renderActiveBookingCard();
+      if (alertMsg) showModal(alertMsg);
+    }
+
+    function startAttendanceMonitor() {
+      if (reminderIntervalId) clearInterval(reminderIntervalId);
+      checkAttendanceWindow();
+      reminderIntervalId = setInterval(checkAttendanceWindow, 1000);
+    }
+
+    async function checkAttendanceWindow() {
+      if (!myActiveBooking) return;
+
+      const apptDate = parseAppointmentDateTime(myActiveBooking.dateRaw, myActiveBooking.timeSlot);
+      const oneHourBefore = new Date(apptDate.getTime() - 60 * 60 * 1000); // 1 hora antes
+      const deadline = new Date(oneHourBefore.getTime() + 15 * 60 * 1000); // 15 minutos después de la alerta (45 min antes de cita)
+      const now = new Date();
+
+      const confirmBox = document.getElementById('attendanceConfirmBox');
+      const reminderBar = document.getElementById('reminderInfoBar');
+      const statusEl = document.getElementById('reminderStatusText');
+      const timerEl = document.getElementById('confirmCountdownTimer');
+
+      // Si ya confirmó asistencia
+      if (myActiveBooking.confirmed) {
+        if (confirmBox) confirmBox.classList.add('hidden');
+        if (reminderBar) reminderBar.classList.remove('hidden');
+        if (statusEl) statusEl.innerText = "✅ Asistencia confirmada con el barbero";
+        return;
       }
 
-      if ("Notification" in window && delayMs < 2147483647) {
-        reminderTimeoutId = setTimeout(() => {
-          if (Notification.permission === "granted") {
-            new Notification("🦁 Recordatorio - The Black Lion Barber Shop", {
-              body: `¡Hola ${booking.clientName}! Tu cita es en 35 minutos (${booking.timeSlot}). ¡Te esperamos!`,
-              icon: "https://cdn-icons-png.flaticon.com/512/1057/1057370.png"
-            });
+      // Caso 1: Aún falta más de 1 hora para la cita
+      if (now < oneHourBefore) {
+        if (confirmBox) confirmBox.classList.add('hidden');
+        if (reminderBar) reminderBar.classList.remove('hidden');
+        const alertHourStr = oneHourBefore.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        if (statusEl) statusEl.innerText = `Notificación a las ${alertHourStr} (1h antes)`;
+        return;
+      }
+
+      // Caso 2: Ya estamos dentro de la ventana de 15 minutos (entre 60 min y 45 min antes)
+      if (now >= oneHourBefore && now < deadline) {
+        if (confirmBox) confirmBox.classList.remove('hidden');
+        if (reminderBar) reminderBar.classList.add('hidden');
+
+        const remainingMs = deadline.getTime() - now.getTime();
+        const mins = Math.floor(remainingMs / 60000);
+        const secs = Math.floor((remainingMs % 60000) / 1000);
+        if (timerEl) {
+          timerEl.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        if (!oneHourNotifSent) {
+          oneHourNotifSent = true;
+          if ("Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification("🦁 ¡Confirma tu cita! - The Black Lion", {
+                body: `Tu cita es en 1 hora (${myActiveBooking.timeSlot}). Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`,
+                icon: "https://cdn-icons-png.flaticon.com/512/1057/1057370.png"
+              });
+            } catch(e) {}
           }
-          showModal(`⏰ ¡Recordatorio! Tu cita en The Black Lion Barber Shop es en 35 minutos (${booking.timeSlot}).`);
-        }, delayMs);
+        }
+        return;
       }
+
+      // Caso 3: Ya pasaron los 15 minutos y NO confirmó -> liberar automáticamente
+      if (now >= deadline && !myActiveBooking.confirmed) {
+        const { dateRaw, timeSlot } = myActiveBooking;
+        removeBookingFromMemory(dateRaw, timeSlot);
+        clearExpiredOrCancelledMyBooking("⏰ Han pasado los 15 minutos sin confirmar asistencia. Tu horario ha sido liberado automáticamente.");
+        renderTimeSlots();
+        updateSummaryUI();
+        try {
+          await fetch('/api/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dateRaw, timeSlot, reason: 'timeout' })
+          });
+        } catch(e) {}
+      }
+    }
+
+    async function confirmAttendanceNow() {
+      if (!myActiveBooking) return;
+
+      myActiveBooking.confirmed = true;
+      try {
+        localStorage.setItem('black_lion_my_booking', JSON.stringify(myActiveBooking));
+      } catch(e) {}
+
+      renderActiveBookingCard();
+      checkAttendanceWindow();
+
+      try {
+        await fetch('/api/confirm-attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dateRaw: myActiveBooking.dateRaw,
+            timeSlot: myActiveBooking.timeSlot
+          })
+        });
+      } catch(e) {}
+
+      let msg = `✅ *CONFIRMACIÓN DE ASISTENCIA - THE BLACK LION* ✅\n\n`;
+      msg += `👤 *Cliente:* ${myActiveBooking.clientName}\n`;
+      msg += `📅 *Día:* ${myActiveBooking.dateLabel}\n`;
+      msg += `⏰ *Hora:* ${myActiveBooking.timeSlot}\n`;
+      msg += `✂️ *Servicios:* ${myActiveBooking.servicesList}\n\n`;
+      msg += `¡Hola! Confirmo que **SÍ asistiré** puntual a mi cita de hoy. ¡Nos vemos en un rato! 💈`;
+
+      const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
+      window.location.href = waUrl;
     }
 
     async function requestNotificationPermissionManual() {
       if (!("Notification" in window)) {
-        showModal("Tu navegador no soporta alertas web, usa el botón '+ Calendario' para recibir la alarma 35 min antes.");
+        showModal("Tu navegador no soporta alertas web, usa el botón '+ Calendario' para recibir la alarma 1 hora antes.");
         return;
       }
       try {
         const perm = await Notification.requestPermission();
         if (perm === "granted") {
-          showModal("✅ ¡Notificaciones activadas! Te avisaremos 35 minutos antes de tu cita.");
-          if (myActiveBooking) scheduleBrowserNotification(myActiveBooking);
+          showModal("✅ ¡Notificaciones activadas! Te avisaremos 1 hora antes de tu cita para confirmar.");
+          if (myActiveBooking) startAttendanceMonitor();
         } else {
-          showModal("Permiso denegado en el navegador. Te recomendamos usar el botón '+ Calendario' para que tu teléfono te avise 35 min antes.");
+          showModal("Permiso denegado en el navegador. Te recomendamos usar el botón '+ Calendario' para que tu teléfono te avise 1 hora antes.");
         }
       } catch (e) {}
     }
@@ -726,9 +976,9 @@
         `DESCRIPTION:Servicios: ${myActiveBooking.servicesList} | Pago: ${myActiveBooking.paymentMethod}`,
         "LOCATION:Av. Océano de las Tempestades Mz. 44 Lt. 5, CDMX",
         "BEGIN:VALARM",
-        "TRIGGER:-PT35M",
+        "TRIGGER:-PT60M",
         "ACTION:DISPLAY",
-        "DESCRIPTION:Recordatorio: Tu cita en The Black Lion es en 35 minutos",
+        "DESCRIPTION:Recordatorio: Confirma tu cita en The Black Lion (tienes 15 min)",
         "END:VALARM",
         "END:VEVENT",
         "END:VCALENDAR"
@@ -749,18 +999,30 @@
         if (saved) {
           myActiveBooking = JSON.parse(saved);
           renderActiveBookingCard();
-          scheduleBrowserNotification(myActiveBooking);
+          startAttendanceMonitor();
         }
       } catch(e) {}
     }
 
     function renderActiveBookingCard() {
       const card = document.getElementById('activeBookingCard');
+      const badge = document.getElementById('bookingStatusBadge');
       if (myActiveBooking) {
         document.getElementById('myBookingName').innerText = myActiveBooking.clientName;
         document.getElementById('myBookingDateTime').innerText = `${myActiveBooking.dateLabel} a las ${myActiveBooking.timeSlot}`;
         document.getElementById('myBookingServices').innerText = myActiveBooking.servicesList;
         document.getElementById('myBookingPayment').innerText = myActiveBooking.paymentMethod || 'Efectivo';
+        document.getElementById('myBookingAttempts').innerText = `${getBookingAttemptsCount()} de ${MAX_BOOKING_CHANCES}`;
+
+        if (badge) {
+          if (myActiveBooking.confirmed) {
+            badge.className = "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
+            badge.innerText = "Asistencia Confirmada";
+          } else {
+            badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
+            badge.innerText = "Confirmar 1h antes";
+          }
+        }
         card.classList.remove('hidden');
       } else {
         card.classList.add('hidden');
@@ -780,7 +1042,7 @@
 
       const { dateRaw, dateLabel, timeSlot, clientName, clientPhone, servicesList } = myActiveBooking;
 
-      if (reminderTimeoutId) clearTimeout(reminderTimeoutId);
+      if (reminderIntervalId) clearInterval(reminderIntervalId);
 
       removeBookingFromMemory(dateRaw, timeSlot);
       if (socket && socket.connected) {
@@ -796,17 +1058,19 @@
 
       localStorage.removeItem('black_lion_my_booking');
       myActiveBooking = null;
+      oneHourNotifSent = false;
       renderActiveBookingCard();
       closeCancelModal();
       renderTimeSlots();
 
+      const remaining = Math.max(0, MAX_BOOKING_CHANCES - getBookingAttemptsCount());
       let msg = `❌ *CANCELACIÓN DE CITA - THE BLACK LION BARBER SHOP* ❌\n\n`;
       msg += `👤 *Cliente:* ${clientName}\n`;
       msg += `📞 *Teléfono:* ${clientPhone}\n`;
       msg += `📅 *Día Cancelado:* ${dateLabel}\n`;
       msg += `⏰ *Hora Liberada:* ${timeSlot}\n`;
       msg += `✂️ *Servicios:* ${servicesList}\n\n`;
-      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. ¡Gracias!`;
+      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes: ${remaining}). ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       window.location.href = waUrl;
@@ -1040,7 +1304,7 @@
       }
 
       container.className = "grid grid-cols-3 gap-2 min-h-[140px]";
-      const bookedSlots = cloudBookings[selectedDate.raw] || [];
+      const bookedSlots = getBookedSlotNames(selectedDate.raw);
 
       TIME_SLOTS.forEach(slot => {
         const isBooked = bookedSlots.includes(slot);
@@ -1111,6 +1375,11 @@
     }
 
     async function confirmAppointment() {
+      if (getBookingAttemptsCount() >= MAX_BOOKING_CHANCES) {
+        showModal(`⚠️ Has alcanzado el límite máximo de ${MAX_BOOKING_CHANCES} intentos para agendar cita. Si necesitas ayuda, comunícate directo por WhatsApp con la barbería.`);
+        return;
+      }
+
       if (pausedDays.includes(selectedDate.raw)) {
         showModal("Este día se encuentra pausado por la barbería. Elige otro día disponible.");
         return;
@@ -1138,7 +1407,8 @@
           body: JSON.stringify({
             dateRaw: dateToBook.raw,
             timeSlot: slotToBook,
-            clientName: name
+            clientName: name,
+            clientPhone: phone
           })
         });
 
@@ -1160,12 +1430,14 @@
         }
       }
 
-      addBookingToMemory(dateToBook.raw, slotToBook);
+      const attemptNum = incrementBookingAttempts();
+      addBookingToMemory(dateToBook.raw, slotToBook, false);
 
       const servicesNames = selectedServices.map(s => s.name).join(', ');
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');
       const total = selectedServices.reduce((sum, item) => sum + item.price, 0);
 
+      oneHourNotifSent = false;
       myActiveBooking = {
         dateRaw: dateToBook.raw,
         dateLabel: dateToBook.label,
@@ -1173,25 +1445,27 @@
         clientName: name,
         clientPhone: phone,
         servicesList: servicesNames,
-        paymentMethod: selectedPaymentMethod
+        paymentMethod: selectedPaymentMethod,
+        confirmed: false
       };
       try {
         localStorage.setItem('black_lion_my_booking', JSON.stringify(myActiveBooking));
       } catch(e) {}
       
       renderActiveBookingCard();
-      scheduleBrowserNotification(myActiveBooking);
+      startAttendanceMonitor();
 
       let msg = `🦁 *RESERVACIÓN DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n`;
       msg += `👤 *Cliente:* ${name}\n`;
       msg += `📞 *Teléfono:* ${phone}\n`;
       msg += `📅 *Día:* ${dateToBook.label}\n`;
       msg += `⏰ *Hora:* ${slotToBook}\n`;
-      msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n\n`;
+      msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n`;
+      msg += `🎟️ *Intento usado:* ${attemptNum} de ${MAX_BOOKING_CHANCES}\n\n`;
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
       msg += `💰 *Total Estimado:* $${total}\n`;
       msg += `📍 *Ubicación:* Av. Océano de las Tempestades Mz. 44 Lt. 5\n\n`;
-      msg += `Solicito confirmación de mi reservación. ¡Muchas gracias!`;
+      msg += `Confirmo que recibiré mi recordatorio 1 hora antes para validar asistencia. ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       
@@ -1227,6 +1501,7 @@
     function openAdminDashboard() {
       isAdminPanelOpen = true;
       renderAdminPausedDaysList();
+      renderAdminCustomTimeSlotsList();
       document.getElementById('adminBankName').value = bankInfo.bankName === "Pendiente por configurar" ? "" : (bankInfo.bankName || "");
       document.getElementById('adminBankHolder').value = bankInfo.holderName || "";
       document.getElementById('adminBankAccount').value = bankInfo.accountNumber || "";
@@ -1239,6 +1514,91 @@
       isAdminPanelOpen = false;
       document.getElementById('adminDashboardModal').classList.add('hidden');
       fetchServerState();
+    }
+
+    function format24To12Hour(time24) {
+      const [hStr, mStr] = time24.split(':');
+      let h = parseInt(hStr, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      return `${String(h).padStart(2, '0')}:${mStr} ${ampm}`;
+    }
+
+    function parse12HourToMinutes(slotStr) {
+      const [timePart, modifier] = slotStr.split(' ');
+      let [h, m] = timePart.split(':').map(Number);
+      if (modifier === 'PM' && h !== 12) h += 12;
+      if (modifier === 'AM' && h === 12) h = 0;
+      return h * 60 + m;
+    }
+
+    function renderAdminCustomTimeSlotsList() {
+      const container = document.getElementById('adminCustomTimeSlotsList');
+      if (!container) return;
+      container.innerHTML = '';
+
+      TIME_SLOTS.forEach(slot => {
+        const badge = document.createElement('div');
+        badge.className = "bg-zinc-900 border border-zinc-700 text-zinc-200 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5";
+        badge.innerHTML = `
+          <span>${slot}</span>
+          <button type="button" onclick="adminRemoveTimeSlot('${slot}')" class="text-rose-400 hover:text-rose-300 ml-0.5" title="Quitar horario">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        `;
+        container.appendChild(badge);
+      });
+    }
+
+    async function adminAddTimeSlot() {
+      const input = document.getElementById('adminNewTimeInput');
+      if (!input || !input.value) {
+        showModal("Selecciona una hora en el reloj antes de presionar Agregar.");
+        return;
+      }
+      const formatted = format24To12Hour(input.value);
+      if (TIME_SLOTS.includes(formatted)) {
+        showModal(`El horario ${formatted} ya está en tu lista.`);
+        return;
+      }
+
+      TIME_SLOTS.push(formatted);
+      TIME_SLOTS.sort((a, b) => parse12HourToMinutes(a) - parse12HourToMinutes(b));
+      input.value = '';
+
+      saveTimeSlotsLocal();
+      updateHeaderHoursBadge();
+      renderAdminCustomTimeSlotsList();
+      renderTimeSlots();
+
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ timeSlots: TIME_SLOTS })
+        });
+      } catch(e) {}
+    }
+
+    async function adminRemoveTimeSlot(slotToRemove) {
+      if (TIME_SLOTS.length <= 1) {
+        showModal("Debes dejar al menos 1 horario disponible.");
+        return;
+      }
+      TIME_SLOTS = TIME_SLOTS.filter(s => s !== slotToRemove);
+      saveTimeSlotsLocal();
+      updateHeaderHoursBadge();
+      renderAdminCustomTimeSlotsList();
+      renderTimeSlots();
+
+      try {
+        await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ timeSlots: TIME_SLOTS })
+        });
+      } catch(e) {}
     }
 
     function renderAdminPausedDaysList() {
@@ -1414,7 +1774,7 @@
 
       label.innerText = selectedDate.label;
       container.innerHTML = '';
-      const bookedSlots = cloudBookings[selectedDate.raw] || [];
+      const bookedSlots = getBookedSlotNames(selectedDate.raw);
 
       if (bookedSlots.length === 0) {
         container.innerHTML = '<span class="text-[11px] text-zinc-500">Todos los horarios están libres este día.</span>';
@@ -1456,6 +1816,7 @@
       };
 
       saveCatalogLocal();
+      saveTimeSlotsLocal();
       savePausedDaysLocal();
       saveBankInfoLocal();
       
@@ -1464,6 +1825,7 @@
       renderDays();
       renderTimeSlots();
       renderBankDetailsUI();
+      updateHeaderHoursBadge();
 
       try {
         await fetch('/api/admin/save', {
@@ -1471,6 +1833,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             catalog: { services: SERVICES, packages: PACKAGES },
+            timeSlots: TIME_SLOTS,
             pausedDays: pausedDays,
             bankInfo: bankInfo
           })
@@ -1478,7 +1841,7 @@
       } catch(e) {}
 
       closeAdminDashboard();
-      showModal("✅ ¡Cambios guardados! Precios, días cerrados y datos bancarios actualizados para todos los clientes.");
+      showModal("✅ ¡Cambios guardados! Horarios, precios, días cerrados y datos bancarios actualizados para todos los clientes.");
     }
   </script>
 </body>

@@ -22,7 +22,60 @@ let bookings = {};
 let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
+let customTimeSlots = null;
+let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono
 let isLoaded = false;
+
+// Helper para convertir fecha YYYY-MM-DD y hora "01:00 PM" a timestamp en zona horaria CDMX (UTC-6)
+function parseMexicoDateTimeMs(dateRaw, timeSlot) {
+  try {
+    const [year, month, day] = String(dateRaw).split('-').map(Number);
+    const [timePart, modifier] = String(timeSlot).split(' ');
+    let [hours, minutes] = timePart.split(':').map(Number);
+
+    if (modifier === 'PM' && hours !== 12) hours += 12;
+    if (modifier === 'AM' && hours === 12) hours = 0;
+
+    // CDMX es UTC-6 todo el año
+    return Date.UTC(year, month - 1, day, hours + 6, minutes || 0, 0);
+  } catch (e) {
+    return Date.now() + 86400000;
+  }
+}
+
+// Limpia automáticamente citas no confirmadas después de pasar la ventana de 15 min (45 min antes de la cita)
+async function sweepUnconfirmedExpiredBookings() {
+  if (!isLoaded) return;
+  const nowMs = Date.now();
+  let changed = false;
+
+  for (const dateRaw of Object.keys(bookings)) {
+    if (!Array.isArray(bookings[dateRaw])) continue;
+    const validItems = [];
+
+    for (const item of bookings[dateRaw]) {
+      const slot = typeof item === 'string' ? item : item.slot;
+      const confirmed = typeof item === 'object' ? !!item.confirmed : false;
+      const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
+      const deadlineMs = apptMs - 45 * 60 * 1000; // 1h antes + 15 min de tolerancia = 45 min antes
+
+      if (!confirmed && nowMs >= deadlineMs && nowMs < apptMs + 2 * 60 * 60 * 1000) {
+        changed = true;
+        io.emit('bookingCancelled', { dateRaw, timeSlot: slot, reason: 'timeout' });
+        console.log(`⏰ Cita liberada automáticamente por falta de confirmación: ${dateRaw} ${slot}`);
+      } else {
+        validItems.push(item);
+      }
+    }
+    bookings[dateRaw] = validItems;
+  }
+
+  if (changed) {
+    await saveToCloud();
+  }
+}
+
+setInterval(sweepUnconfirmedExpiredBookings, 30000);
 
 // Helper HTTPS compatible con cualquier versión de Node.js en Render
 function jsonBinRequest(method, endpointPath, bodyData = null) {
@@ -68,6 +121,8 @@ async function loadFromCloud() {
       customCatalog = data.record.catalog || null;
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
+      customTimeSlots = Array.isArray(data.record.timeSlots) ? data.record.timeSlots : null;
+      phoneAttempts = data.record.phoneAttempts || {};
       console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
     } else {
       console.warn("⚠️ Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
@@ -86,7 +141,9 @@ async function saveToCloud() {
       bookings: bookings,
       catalog: customCatalog,
       pausedDays: pausedDays,
-      bankInfo: bankInfo
+      bankInfo: bankInfo,
+      timeSlots: customTimeSlots,
+      phoneAttempts: phoneAttempts
     });
     if (res && res.record) {
       console.log("☁️ Cambios respaldados en JSONBin con éxito");
@@ -115,24 +172,31 @@ app.get('/api/state', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
+  await sweepUnconfirmedExpiredBookings();
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.json({
     bookings,
     catalog: customCatalog,
     pausedDays,
-    bankInfo
+    bankInfo,
+    timeSlots: customTimeSlots
   });
 });
 
-// Ruta HTTP atómica para reservar cita al instante
+// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances)
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  const { dateRaw, timeSlot } = req.body || {};
+  const { dateRaw, timeSlot, clientName, clientPhone } = req.body || {};
 
   if (!dateRaw || !timeSlot) {
     return res.status(400).json({ error: 'Datos de cita incompletos.' });
+  }
+
+  const cleanPhone = String(clientPhone || '').replace(/\D/g, '');
+  if (cleanPhone && (phoneAttempts[cleanPhone] || 0) >= 2) {
+    return res.status(403).json({ error: 'Has agotado tus 2 oportunidades para agendar cita.' });
   }
 
   if (pausedDays.includes(dateRaw)) {
@@ -143,15 +207,44 @@ app.post('/api/book', async (req, res) => {
     bookings[dateRaw] = [];
   }
 
-  if (bookings[dateRaw].includes(timeSlot)) {
+  const alreadyBooked = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
+  if (alreadyBooked) {
     return res.status(409).json({ error: 'Otro cliente acaba de reservar este horario.' });
   }
 
-  bookings[dateRaw].push(timeSlot);
-  io.emit('bookingUpdated', { dateRaw, timeSlot });
+  bookings[dateRaw].push({
+    slot: timeSlot,
+    clientName: clientName || 'Cliente',
+    clientPhone: cleanPhone,
+    confirmed: false,
+    createdAt: Date.now()
+  });
+
+  if (cleanPhone) {
+    phoneAttempts[cleanPhone] = (phoneAttempts[cleanPhone] || 0) + 1;
+  }
+
+  io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
   await saveToCloud();
 
   return res.json({ success: true, bookings });
+});
+
+// Ruta HTTP para confirmar asistencia 1 hora antes
+app.post('/api/confirm-attendance', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot } = req.body || {};
+  if (dateRaw && timeSlot && Array.isArray(bookings[dateRaw])) {
+    const found = bookings[dateRaw].find(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
+    if (found && typeof found === 'object') {
+      found.confirmed = true;
+      io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: true });
+      await saveToCloud();
+    }
+  }
+  return res.json({ success: true });
 });
 
 // Ruta HTTP para cancelar y liberar horario al instante
@@ -159,10 +252,10 @@ app.post('/api/cancel', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  const { dateRaw, timeSlot } = req.body || {};
+  const { dateRaw, timeSlot, reason } = req.body || {};
   if (dateRaw && timeSlot && bookings[dateRaw]) {
-    bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
-    io.emit('bookingCancelled', { dateRaw, timeSlot });
+    bookings[dateRaw] = bookings[dateRaw].filter(item => (typeof item === 'string' ? item : item.slot) !== timeSlot);
+    io.emit('bookingCancelled', { dateRaw, timeSlot, reason });
     await saveToCloud();
   }
   return res.json({ success: true, bookings });
@@ -173,7 +266,7 @@ app.post('/api/admin/save', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  const { catalog, pausedDays: newPaused, bankInfo: newBank } = req.body || {};
+  const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots } = req.body || {};
 
   if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
     customCatalog = catalog;
@@ -186,6 +279,10 @@ app.post('/api/admin/save', async (req, res) => {
   if (newBank && typeof newBank === 'object') {
     bankInfo = newBank;
     io.emit('bankInfoUpdated', bankInfo);
+  }
+  if (Array.isArray(newTimeSlots) && newTimeSlots.length > 0) {
+    customTimeSlots = newTimeSlots;
+    io.emit('timeSlotsUpdated', customTimeSlots);
   }
 
   await saveToCloud();
@@ -206,6 +303,9 @@ io.on('connection', async (socket) => {
   if (bankInfo) {
     socket.emit('bankInfoUpdated', bankInfo);
   }
+  if (customTimeSlots) {
+    socket.emit('timeSlotsUpdated', customTimeSlots);
+  }
 
   socket.on('newBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
@@ -213,9 +313,10 @@ io.on('connection', async (socket) => {
       if (!bookings[dateRaw]) {
         bookings[dateRaw] = [];
       }
-      if (!bookings[dateRaw].includes(timeSlot)) {
-        bookings[dateRaw].push(timeSlot);
-        io.emit('bookingUpdated', { dateRaw, timeSlot });
+      const exists = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
+      if (!exists) {
+        bookings[dateRaw].push({ slot: timeSlot, confirmed: false, createdAt: Date.now() });
+        io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
         await saveToCloud();
       }
     }
@@ -224,7 +325,7 @@ io.on('connection', async (socket) => {
   socket.on('cancelBooking', async (data) => {
     const { dateRaw, timeSlot } = data;
     if (dateRaw && timeSlot && bookings[dateRaw]) {
-      bookings[dateRaw] = bookings[dateRaw].filter(slot => slot !== timeSlot);
+      bookings[dateRaw] = bookings[dateRaw].filter(item => (typeof item === 'string' ? item : item.slot) !== timeSlot);
       io.emit('bookingCancelled', { dateRaw, timeSlot });
       await saveToCloud();
     }
