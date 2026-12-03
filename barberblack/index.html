@@ -294,6 +294,32 @@
     </div>
   </div>
 
+  <!-- MODAL DE CONFIRMACIÓN PARA CANCELAR CITA -->
+  <div id="cancelConfirmModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
+      <div class="w-12 h-12 bg-rose-500/20 border border-rose-500/40 rounded-full flex items-center justify-center mx-auto text-rose-400 text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <h3 class="font-cinzel text-lg font-bold text-rose-400">¿Cancelar tu Cita?</h3>
+        <p class="text-xs text-zinc-300 mt-1.5 leading-relaxed">
+          Se liberará tu horario para que otro cliente pueda tomarlo y se notificará al barbero por WhatsApp.
+        </p>
+        <p class="text-[11px] text-amber-400 mt-2 font-semibold">
+          * Recuerda que solo cuentas con 2 oportunidades en total para agendar.
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeCancelModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-2.5 rounded-xl text-xs">
+          Conservar Cita
+        </button>
+        <button type="button" onclick="executeCancelAppointment()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 rounded-xl text-xs uppercase">
+          Sí, Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE CONTRASEÑA PARA EL DUEÑO -->
   <div id="adminAuthModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
@@ -1488,6 +1514,26 @@
         const url = pendingWhatsAppUrl;
         pendingWhatsAppUrl = null;
         window.location.href = url;
+      }
+    }
+
+    function openAdminAuth() {
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminAuthError').classList.add('hidden');
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+    }
+
+    function closeAdminAuth() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword() {
+      const inputPass = document.getElementById('adminPasswordInput').value;
+      if (inputPass === ADMIN_PASS) {
+        closeAdminAuth();
+        openAdminDashboard();
+      } else {
+        document.getElementById('adminAuthError').classList.remove('hidden');
       }
     }
 
