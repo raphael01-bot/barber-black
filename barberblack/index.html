@@ -94,7 +94,7 @@
         <p><strong class="text-zinc-400">Día y Hora:</strong> <span id="myBookingDateTime" class="text-amber-400 font-bold"></span></p>
         <p><strong class="text-zinc-400">Servicios:</strong> <span id="myBookingServices" class="text-zinc-200"></span></p>
         <p><strong class="text-zinc-400">Método de Pago:</strong> <span id="myBookingPayment" class="text-emerald-400 font-semibold"></span></p>
-        <p><strong class="text-zinc-400">Chances usadas:</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
+        <p><strong class="text-zinc-400">Chances usadas (24h):</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
       </div>
 
       <!-- BLOQUE DE CONFIRMACIÓN 1 HORA ANTES (VENTANA DE 15 MINUTOS) -->
@@ -180,7 +180,7 @@
       <div>
         <div class="flex items-center justify-between mb-2">
           <label class="text-xs font-bold text-zinc-300">2. Horarios Disponibles:</label>
-          <span id="chancesCounterBadge" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg">
+          <span id="chancesCounterBadge" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg" title="Se restablecen cada 24 horas">
             Chances: 2 disponibles
           </span>
         </div>
@@ -272,6 +272,29 @@
     </div>
   </div>
 
+  <!-- MODAL DE CONFIRMACIÓN DE CANCELACIÓN -->
+  <div id="cancelConfirmModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
+      <div class="w-12 h-12 bg-rose-500/20 border border-rose-500/40 rounded-full flex items-center justify-center mx-auto text-rose-400 text-xl">
+        <i class="fa-solid fa-calendar-xmark"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h3 class="font-cinzel text-lg font-bold text-rose-400">¿Cancelar tu Cita?</h3>
+        <p class="text-xs text-zinc-300 leading-relaxed">
+          El horario quedará libre inmediatamente para otros clientes. Tus chances usados hoy se restablecen automáticamente cada 24 horas.
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeCancelModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-2.5 rounded-xl text-xs">
+          Volver
+        </button>
+        <button type="button" onclick="executeCancelAppointment()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 rounded-xl text-xs uppercase">
+          Sí, Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE AVISO OBLIGATORIO AL AGENDAR (CONFIRMACIÓN 1 HORA ANTES) -->
   <div id="bookingReminderNoticeModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-zinc-900 border-2 border-amber-400/70 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
@@ -291,32 +314,6 @@
         <i class="fa-brands fa-whatsapp text-base"></i>
         <span>Entendido, Enviar a WhatsApp</span>
       </button>
-    </div>
-  </div>
-
-  <!-- MODAL DE CONFIRMACIÓN PARA CANCELAR CITA -->
-  <div id="cancelConfirmModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
-      <div class="w-12 h-12 bg-rose-500/20 border border-rose-500/40 rounded-full flex items-center justify-center mx-auto text-rose-400 text-xl">
-        <i class="fa-solid fa-triangle-exclamation"></i>
-      </div>
-      <div>
-        <h3 class="font-cinzel text-lg font-bold text-rose-400">¿Cancelar tu Cita?</h3>
-        <p class="text-xs text-zinc-300 mt-1.5 leading-relaxed">
-          Se liberará tu horario para que otro cliente pueda tomarlo y se notificará al barbero por WhatsApp.
-        </p>
-        <p class="text-[11px] text-amber-400 mt-2 font-semibold">
-          * Recuerda que solo cuentas con 2 oportunidades en total para agendar.
-        </p>
-      </div>
-      <div class="flex gap-2">
-        <button type="button" onclick="closeCancelModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-2.5 rounded-xl text-xs">
-          Conservar Cita
-        </button>
-        <button type="button" onclick="executeCancelAppointment()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 rounded-xl text-xs uppercase">
-          Sí, Cancelar
-        </button>
-      </div>
     </div>
   </div>
 
@@ -468,6 +465,7 @@
 
     let TIME_SLOTS = [...DEFAULT_TIME_SLOTS];
     const MAX_BOOKING_CHANCES = 2;
+    const CHANCES_RESET_MS = 24 * 60 * 60 * 1000; // 24 horas en milisegundos
 
     let selectedServices = [];
     let selectedDate = null;
@@ -509,13 +507,35 @@
       initRenderSocket();
 
       setInterval(fetchServerState, 5000);
+      setInterval(updateChancesBadge, 60000); // Verifica cada minuto si ya pasaron las 24h
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
+          updateChancesBadge();
           fetchServerState();
           checkAttendanceWindow();
         }
       });
     };
+
+    function openAdminAuth() {
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminAuthError').classList.add('hidden');
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+    }
+
+    function closeAdminAuth() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword() {
+      const input = document.getElementById('adminPasswordInput').value;
+      if (input === ADMIN_PASS) {
+        closeAdminAuth();
+        openAdminDashboard();
+      } else {
+        document.getElementById('adminAuthError').classList.remove('hidden');
+      }
+    }
 
     async function fetchServerState() {
       try {
@@ -736,32 +756,78 @@
       return list.map(item => typeof item === 'string' ? item : item.slot);
     }
 
-    function getBookingAttemptsCount() {
+    // Gestión de los 2 chances con reinicio automático cada 24 horas
+    function getBookingAttemptsData() {
+      const now = Date.now();
       try {
-        return parseInt(localStorage.getItem('black_lion_booking_attempts') || '0', 10) || 0;
-      } catch (e) {
-        return 0;
-      }
+        const raw = localStorage.getItem('black_lion_booking_attempts_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.count === 'number' && typeof parsed.firstAttemptAt === 'number') {
+            if (now - parsed.firstAttemptAt >= CHANCES_RESET_MS) {
+              localStorage.removeItem('black_lion_booking_attempts_v2');
+              localStorage.removeItem('black_lion_booking_attempts');
+              return { count: 0, firstAttemptAt: null };
+            }
+            return parsed;
+          }
+        }
+
+        // Migración suave si existía el contador permanente anterior
+        const legacyCount = parseInt(localStorage.getItem('black_lion_booking_attempts') || '0', 10) || 0;
+        if (legacyCount > 0) {
+          const migrated = { count: legacyCount, firstAttemptAt: now };
+          localStorage.setItem('black_lion_booking_attempts_v2', JSON.stringify(migrated));
+          localStorage.removeItem('black_lion_booking_attempts');
+          return migrated;
+        }
+      } catch (e) {}
+      return { count: 0, firstAttemptAt: null };
+    }
+
+    function getBookingAttemptsCount() {
+      return getBookingAttemptsData().count;
+    }
+
+    function getRemainingResetTimeText() {
+      const data = getBookingAttemptsData();
+      if (!data.firstAttemptAt || data.count === 0) return "";
+      const remainingMs = Math.max(0, CHANCES_RESET_MS - (Date.now() - data.firstAttemptAt));
+      const hours = Math.floor(remainingMs / (60 * 60 * 1000));
+      const mins = Math.floor((remainingMs % (60 * 60 * 1000)) / 60000);
+      return `${hours}h ${mins}m`;
     }
 
     function incrementBookingAttempts() {
-      const next = getBookingAttemptsCount() + 1;
+      const current = getBookingAttemptsData();
+      const next = {
+        count: current.count + 1,
+        firstAttemptAt: current.firstAttemptAt || Date.now()
+      };
       try {
-        localStorage.setItem('black_lion_booking_attempts', String(next));
+        localStorage.setItem('black_lion_booking_attempts_v2', JSON.stringify(next));
       } catch (e) {}
       updateChancesBadge();
-      return next;
+      return next.count;
     }
 
     function updateChancesBadge() {
       const used = getBookingAttemptsCount();
       const remaining = Math.max(0, MAX_BOOKING_CHANCES - used);
       const badge = document.getElementById('chancesCounterBadge');
+      const myAttemptsEl = document.getElementById('myBookingAttempts');
+      if (myAttemptsEl) {
+        myAttemptsEl.innerText = `${used} de ${MAX_BOOKING_CHANCES}`;
+      }
       if (badge) {
-        badge.innerText = remaining > 0 ? `Chances: ${remaining} de ${MAX_BOOKING_CHANCES}` : `Sin chances (0/${MAX_BOOKING_CHANCES})`;
-        badge.className = remaining > 0
-          ? "text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg"
-          : "text-[10px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-lg";
+        if (remaining > 0) {
+          badge.innerText = `Chances: ${remaining} de ${MAX_BOOKING_CHANCES}`;
+          badge.className = "text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg";
+        } else {
+          const resetIn = getRemainingResetTimeText();
+          badge.innerText = resetIn ? `0/${MAX_BOOKING_CHANCES} (Reinicia en ${resetIn})` : `Sin chances (0/${MAX_BOOKING_CHANCES})`;
+          badge.className = "text-[10px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-lg";
+        }
       }
     }
 
@@ -866,8 +932,8 @@
       if (!myActiveBooking) return;
 
       const apptDate = parseAppointmentDateTime(myActiveBooking.dateRaw, myActiveBooking.timeSlot);
-      const oneHourBefore = new Date(apptDate.getTime() - 60 * 60 * 1000); // 1 hora antes
-      const deadline = new Date(oneHourBefore.getTime() + 15 * 60 * 1000); // 15 minutos después de la alerta (45 min antes de cita)
+      const oneHourBefore = new Date(apptDate.getTime() - 60 * 60 * 1000);
+      const deadline = new Date(oneHourBefore.getTime() + 15 * 60 * 1000);
       const now = new Date();
 
       const confirmBox = document.getElementById('attendanceConfirmBox');
@@ -875,7 +941,6 @@
       const statusEl = document.getElementById('reminderStatusText');
       const timerEl = document.getElementById('confirmCountdownTimer');
 
-      // Si ya confirmó asistencia
       if (myActiveBooking.confirmed) {
         if (confirmBox) confirmBox.classList.add('hidden');
         if (reminderBar) reminderBar.classList.remove('hidden');
@@ -883,7 +948,6 @@
         return;
       }
 
-      // Caso 1: Aún falta más de 1 hora para la cita
       if (now < oneHourBefore) {
         if (confirmBox) confirmBox.classList.add('hidden');
         if (reminderBar) reminderBar.classList.remove('hidden');
@@ -892,7 +956,6 @@
         return;
       }
 
-      // Caso 2: Ya estamos dentro de la ventana de 15 minutos (entre 60 min y 45 min antes)
       if (now >= oneHourBefore && now < deadline) {
         if (confirmBox) confirmBox.classList.remove('hidden');
         if (reminderBar) reminderBar.classList.add('hidden');
@@ -918,7 +981,6 @@
         return;
       }
 
-      // Caso 3: Ya pasaron los 15 minutos y NO confirmó -> liberar automáticamente
       if (now >= deadline && !myActiveBooking.confirmed) {
         const { dateRaw, timeSlot } = myActiveBooking;
         removeBookingFromMemory(dateRaw, timeSlot);
@@ -1098,7 +1160,7 @@
       msg += `📅 *Día Cancelado:* ${dateLabel}\n`;
       msg += `⏰ *Hora Liberada:* ${timeSlot}\n`;
       msg += `✂️ *Servicios:* ${servicesList}\n\n`;
-      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes: ${remaining}). ¡Gracias!`;
+      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes hoy: ${remaining}). ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       window.location.href = waUrl;
@@ -1404,7 +1466,9 @@
 
     async function confirmAppointment() {
       if (getBookingAttemptsCount() >= MAX_BOOKING_CHANCES) {
-        showModal(`⚠️ Has alcanzado el límite máximo de ${MAX_BOOKING_CHANCES} intentos para agendar cita. Si necesitas ayuda, comunícate directo por WhatsApp con la barbería.`);
+        const resetIn = getRemainingResetTimeText();
+        const extraTimeMsg = resetIn ? ` Tus chances se restablecerán automáticamente en ${resetIn}.` : " Tus chances se restablecen cada 24 horas.";
+        showModal(`⚠️ Has alcanzado el límite máximo de ${MAX_BOOKING_CHANCES} intentos cada 24 horas para agendar cita.${extraTimeMsg} Si necesitas ayuda urgente, comunícate directo por WhatsApp con la barbería.`);
         return;
       }
 
@@ -1489,7 +1553,7 @@
       msg += `📅 *Día:* ${dateToBook.label}\n`;
       msg += `⏰ *Hora:* ${slotToBook}\n`;
       msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n`;
-      msg += `🎟️ *Intento usado:* ${attemptNum} de ${MAX_BOOKING_CHANCES}\n\n`;
+      msg += `🎟️ *Intento usado (24h):* ${attemptNum} de ${MAX_BOOKING_CHANCES}\n\n`;
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
       msg += `💰 *Total Estimado:* $${total}\n`;
       msg += `📍 *Ubicación:* Av. Océano de las Tempestades Mz. 44 Lt. 5\n\n`;
@@ -1514,26 +1578,6 @@
         const url = pendingWhatsAppUrl;
         pendingWhatsAppUrl = null;
         window.location.href = url;
-      }
-    }
-
-    function openAdminAuth() {
-      document.getElementById('adminPasswordInput').value = '';
-      document.getElementById('adminAuthError').classList.add('hidden');
-      document.getElementById('adminAuthModal').classList.remove('hidden');
-    }
-
-    function closeAdminAuth() {
-      document.getElementById('adminAuthModal').classList.add('hidden');
-    }
-
-    function verifyAdminPassword() {
-      const inputPass = document.getElementById('adminPasswordInput').value;
-      if (inputPass === ADMIN_PASS) {
-        closeAdminAuth();
-        openAdminDashboard();
-      } else {
-        document.getElementById('adminAuthError').classList.remove('hidden');
       }
     }
 

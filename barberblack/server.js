@@ -18,13 +18,36 @@ const PORT = process.env.PORT || 3000;
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
 
+const CHANCES_RESET_MS = 24 * 60 * 60 * 1000; // 24 horas en milisegundos
+
 let bookings = {};
 let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
 let customTimeSlots = null;
-let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono
+let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono cada 24 horas
 let isLoaded = false;
+
+// Limpia registros de intentos por teléfono que ya cumplieron 24 horas
+function cleanupExpiredPhoneAttempts() {
+  const now = Date.now();
+  let changed = false;
+
+  for (const phone of Object.keys(phoneAttempts)) {
+    const entry = phoneAttempts[phone];
+    if (typeof entry === 'number') {
+      // Compatibilidad con formato numérico antiguo: inicia ventana de 24h
+      phoneAttempts[phone] = { count: entry, firstAttemptAt: now };
+      changed = true;
+    } else if (entry && typeof entry === 'object') {
+      if (now - (entry.firstAttemptAt || 0) >= CHANCES_RESET_MS) {
+        delete phoneAttempts[phone];
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
 
 // Helper para convertir fecha YYYY-MM-DD y hora "01:00 PM" a timestamp en zona horaria CDMX (UTC-6)
 function parseMexicoDateTimeMs(dateRaw, timeSlot) {
@@ -47,7 +70,7 @@ function parseMexicoDateTimeMs(dateRaw, timeSlot) {
 async function sweepUnconfirmedExpiredBookings() {
   if (!isLoaded) return;
   const nowMs = Date.now();
-  let changed = false;
+  let changed = cleanupExpiredPhoneAttempts();
 
   for (const dateRaw of Object.keys(bookings)) {
     if (!Array.isArray(bookings[dateRaw])) continue;
@@ -123,6 +146,7 @@ async function loadFromCloud() {
       bankInfo = data.record.bankInfo || null;
       customTimeSlots = Array.isArray(data.record.timeSlots) ? data.record.timeSlots : null;
       phoneAttempts = data.record.phoneAttempts || {};
+      cleanupExpiredPhoneAttempts();
       console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
     } else {
       console.warn("⚠️ Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
@@ -183,11 +207,13 @@ app.get('/api/state', async (req, res) => {
   });
 });
 
-// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances)
+// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances cada 24 horas)
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
+  cleanupExpiredPhoneAttempts();
+
   const { dateRaw, timeSlot, clientName, clientPhone } = req.body || {};
 
   if (!dateRaw || !timeSlot) {
@@ -195,8 +221,17 @@ app.post('/api/book', async (req, res) => {
   }
 
   const cleanPhone = String(clientPhone || '').replace(/\D/g, '');
-  if (cleanPhone && (phoneAttempts[cleanPhone] || 0) >= 2) {
-    return res.status(403).json({ error: 'Has agotado tus 2 oportunidades para agendar cita.' });
+  const now = Date.now();
+  const phoneRecord = cleanPhone ? phoneAttempts[cleanPhone] : null;
+  const currentCount = phoneRecord ? (typeof phoneRecord === 'number' ? phoneRecord : (phoneRecord.count || 0)) : 0;
+
+  if (cleanPhone && currentCount >= 2) {
+    const firstAt = (phoneRecord && typeof phoneRecord === 'object' && phoneRecord.firstAttemptAt) ? phoneRecord.firstAttemptAt : now;
+    const remMs = Math.max(0, CHANCES_RESET_MS - (now - firstAt));
+    const remHours = Math.ceil(remMs / (60 * 60 * 1000));
+    return res.status(403).json({
+      error: `Has agotado tus 2 oportunidades para agendar cita. Se restablecerán automáticamente en aproximadamente ${remHours} hora(s).`
+    });
   }
 
   if (pausedDays.includes(dateRaw)) {
@@ -217,11 +252,15 @@ app.post('/api/book', async (req, res) => {
     clientName: clientName || 'Cliente',
     clientPhone: cleanPhone,
     confirmed: false,
-    createdAt: Date.now()
+    createdAt: now
   });
 
   if (cleanPhone) {
-    phoneAttempts[cleanPhone] = (phoneAttempts[cleanPhone] || 0) + 1;
+    const existingFirstAt = (phoneRecord && typeof phoneRecord === 'object' && phoneRecord.firstAttemptAt) ? phoneRecord.firstAttemptAt : now;
+    phoneAttempts[cleanPhone] = {
+      count: currentCount + 1,
+      firstAttemptAt: existingFirstAt
+    };
   }
 
   io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
