@@ -18,17 +18,17 @@ const PORT = process.env.PORT || 3000;
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
 
-const CHANCES_RESET_MS = 24 * 60 * 60 * 1000; // 24 horas en milisegundos
+const CHANCES_RESET_MS = 4 * 60 * 60 * 1000; // 4 horas en milisegundos
 
 let bookings = {};
 let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
 let customTimeSlots = null;
-let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono cada 24 horas
+let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono cada 4 horas
 let isLoaded = false;
 
-// Limpia registros de intentos por teléfono que ya cumplieron 24 horas
+// Limpia registros de intentos por teléfono que ya cumplieron 4 horas
 function cleanupExpiredPhoneAttempts() {
   const now = Date.now();
   let changed = false;
@@ -36,7 +36,7 @@ function cleanupExpiredPhoneAttempts() {
   for (const phone of Object.keys(phoneAttempts)) {
     const entry = phoneAttempts[phone];
     if (typeof entry === 'number') {
-      // Compatibilidad con formato numérico antiguo: inicia ventana de 24h
+      // Compatibilidad con formato numérico antiguo: inicia ventana de 4h
       phoneAttempts[phone] = { count: entry, firstAttemptAt: now };
       changed = true;
     } else if (entry && typeof entry === 'object') {
