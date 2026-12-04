@@ -94,7 +94,7 @@
         <p><strong class="text-zinc-400">Día y Hora:</strong> <span id="myBookingDateTime" class="text-amber-400 font-bold"></span></p>
         <p><strong class="text-zinc-400">Servicios:</strong> <span id="myBookingServices" class="text-zinc-200"></span></p>
         <p><strong class="text-zinc-400">Método de Pago:</strong> <span id="myBookingPayment" class="text-emerald-400 font-semibold"></span></p>
-        <p><strong class="text-zinc-400">Chances usadas (24h):</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
+        <p><strong class="text-zinc-400">Chances usadas (4h):</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
       </div>
 
       <!-- BLOQUE DE CONFIRMACIÓN 1 HORA ANTES (VENTANA DE 15 MINUTOS) -->
@@ -180,7 +180,7 @@
       <div>
         <div class="flex items-center justify-between mb-2">
           <label class="text-xs font-bold text-zinc-300">2. Horarios Disponibles:</label>
-          <span id="chancesCounterBadge" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg" title="Se restablecen cada 24 horas">
+          <span id="chancesCounterBadge" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg" title="Se restablecen cada 4 horas">
             Chances: 2 disponibles
           </span>
         </div>
@@ -281,7 +281,7 @@
       <div class="space-y-1.5">
         <h3 class="font-cinzel text-lg font-bold text-rose-400">¿Cancelar tu Cita?</h3>
         <p class="text-xs text-zinc-300 leading-relaxed">
-          El horario quedará libre inmediatamente para otros clientes. Tus chances usados hoy se restablecen automáticamente cada 24 horas.
+          El horario quedará libre inmediatamente para otros clientes. Tus chances usados se restablecen automáticamente cada 4 horas.
         </p>
       </div>
       <div class="flex gap-2">
@@ -465,7 +465,7 @@
 
     let TIME_SLOTS = [...DEFAULT_TIME_SLOTS];
     const MAX_BOOKING_CHANCES = 2;
-    const CHANCES_RESET_MS = 24 * 60 * 60 * 1000; // 24 horas en milisegundos
+    const CHANCES_RESET_MS = 4 * 60 * 60 * 1000; // 4 horas en milisegundos
 
     let selectedServices = [];
     let selectedDate = null;
@@ -507,7 +507,7 @@
       initRenderSocket();
 
       setInterval(fetchServerState, 5000);
-      setInterval(updateChancesBadge, 60000); // Verifica cada minuto si ya pasaron las 24h
+      setInterval(updateChancesBadge, 60000); // Verifica cada minuto si ya pasaron las 4h
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           updateChancesBadge();
@@ -756,7 +756,7 @@
       return list.map(item => typeof item === 'string' ? item : item.slot);
     }
 
-    // Gestión de los 2 chances con reinicio automático cada 24 horas
+    // Gestión de los 2 chances con reinicio automático cada 4 horas
     function getBookingAttemptsData() {
       const now = Date.now();
       try {
@@ -1160,7 +1160,7 @@
       msg += `📅 *Día Cancelado:* ${dateLabel}\n`;
       msg += `⏰ *Hora Liberada:* ${timeSlot}\n`;
       msg += `✂️ *Servicios:* ${servicesList}\n\n`;
-      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes hoy: ${remaining}). ¡Gracias!`;
+      msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes en este bloque de 4h: ${remaining}). ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       window.location.href = waUrl;
@@ -1467,8 +1467,8 @@
     async function confirmAppointment() {
       if (getBookingAttemptsCount() >= MAX_BOOKING_CHANCES) {
         const resetIn = getRemainingResetTimeText();
-        const extraTimeMsg = resetIn ? ` Tus chances se restablecerán automáticamente en ${resetIn}.` : " Tus chances se restablecen cada 24 horas.";
-        showModal(`⚠️ Has alcanzado el límite máximo de ${MAX_BOOKING_CHANCES} intentos cada 24 horas para agendar cita.${extraTimeMsg} Si necesitas ayuda urgente, comunícate directo por WhatsApp con la barbería.`);
+        const extraTimeMsg = resetIn ? ` Tus chances se restablecerán automáticamente en ${resetIn}.` : " Tus chances se restablecen cada 4 horas.";
+        showModal(`⚠️ Has alcanzado el límite máximo de ${MAX_BOOKING_CHANCES} intentos cada 4 horas para agendar cita.${extraTimeMsg} Si necesitas ayuda urgente, comunícate directo por WhatsApp con la barbería.`);
         return;
       }
 
@@ -1553,7 +1553,7 @@
       msg += `📅 *Día:* ${dateToBook.label}\n`;
       msg += `⏰ *Hora:* ${slotToBook}\n`;
       msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n`;
-      msg += `🎟️ *Intento usado (24h):* ${attemptNum} de ${MAX_BOOKING_CHANCES}\n\n`;
+      msg += `🎟️ *Intento usado (4h):* ${attemptNum} de ${MAX_BOOKING_CHANCES}\n\n`;
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
       msg += `💰 *Total Estimado:* $${total}\n`;
       msg += `📍 *Ubicación:* Av. Océano de las Tempestades Mz. 44 Lt. 5\n\n`;
