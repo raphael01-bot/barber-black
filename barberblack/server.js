@@ -61,6 +61,11 @@ function parseMexicoDateTimeMs(dateRaw, timeSlot) {
 
     // CDMX es UTC-6 todo el año
     return Date.UTC(year, month - 1, day, hours + 6, minutes || 0, 0);
+  } catch (e) {
+    return Date.now() + 86400000;
+  }
+}
+
 // Limpia automáticamente citas no confirmadas después de pasar su ventana de confirmación
 async function sweepUnconfirmedExpiredBookings() {
   if (!isLoaded) return;
