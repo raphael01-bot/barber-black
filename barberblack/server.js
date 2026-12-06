@@ -25,6 +25,7 @@ let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
 let customTimeSlots = null;
+let dailyTimeSlots = {}; // Horarios personalizados por fecha específica { "YYYY-MM-DD": ["12:00 PM", ...] }
 let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono cada 4 horas
 let isLoaded = false;
 
@@ -36,7 +37,6 @@ function cleanupExpiredPhoneAttempts() {
   for (const phone of Object.keys(phoneAttempts)) {
     const entry = phoneAttempts[phone];
     if (typeof entry === 'number') {
-      // Compatibilidad con formato numérico antiguo: inicia ventana de 4h
       phoneAttempts[phone] = { count: entry, firstAttemptAt: now };
       changed = true;
     } else if (entry && typeof entry === 'object') {
@@ -145,6 +145,7 @@ async function loadFromCloud() {
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
       customTimeSlots = Array.isArray(data.record.timeSlots) ? data.record.timeSlots : null;
+      dailyTimeSlots = (data.record.dailyTimeSlots && typeof data.record.dailyTimeSlots === 'object') ? data.record.dailyTimeSlots : {};
       phoneAttempts = data.record.phoneAttempts || {};
       cleanupExpiredPhoneAttempts();
       console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
@@ -167,6 +168,7 @@ async function saveToCloud() {
       pausedDays: pausedDays,
       bankInfo: bankInfo,
       timeSlots: customTimeSlots,
+      dailyTimeSlots: dailyTimeSlots,
       phoneAttempts: phoneAttempts
     });
     if (res && res.record) {
@@ -182,6 +184,18 @@ async function saveToCloud() {
 // Ruta ligera para mantener despierto Render con UptimeRobot / Cron-job
 app.get('/ping', (req, res) => {
   res.status(200).send('OK');
+});
+
+// Rutas explícitas para PWA (manifest.json y sw.js sin caché agresivo)
+app.get('/manifest.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/manifest+json');
+  res.sendFile(path.join(__dirname, 'manifest.json'));
+});
+
+app.get('/sw.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, 'sw.js'));
 });
 
 // Servir la página web HTML
@@ -203,11 +217,12 @@ app.get('/api/state', async (req, res) => {
     catalog: customCatalog,
     pausedDays,
     bankInfo,
-    timeSlots: customTimeSlots
+    timeSlots: customTimeSlots,
+    dailyTimeSlots
   });
 });
 
-// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances cada 24 horas)
+// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances cada 4 horas)
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -305,7 +320,7 @@ app.post('/api/admin/save', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots } = req.body || {};
+  const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots, dailyTimeSlots: newDailySlots } = req.body || {};
 
   if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
     customCatalog = catalog;
@@ -322,6 +337,10 @@ app.post('/api/admin/save', async (req, res) => {
   if (Array.isArray(newTimeSlots) && newTimeSlots.length > 0) {
     customTimeSlots = newTimeSlots;
     io.emit('timeSlotsUpdated', customTimeSlots);
+  }
+  if (newDailySlots && typeof newDailySlots === 'object') {
+    dailyTimeSlots = newDailySlots;
+    io.emit('dailyTimeSlotsUpdated', dailyTimeSlots);
   }
 
   await saveToCloud();
@@ -344,6 +363,9 @@ io.on('connection', async (socket) => {
   }
   if (customTimeSlots) {
     socket.emit('timeSlotsUpdated', customTimeSlots);
+  }
+  if (dailyTimeSlots) {
+    socket.emit('dailyTimeSlotsUpdated', dailyTimeSlots);
   }
 
   socket.on('newBooking', async (data) => {
