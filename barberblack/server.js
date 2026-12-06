@@ -61,12 +61,7 @@ function parseMexicoDateTimeMs(dateRaw, timeSlot) {
 
     // CDMX es UTC-6 todo el año
     return Date.UTC(year, month - 1, day, hours + 6, minutes || 0, 0);
-  } catch (e) {
-    return Date.now() + 86400000;
-  }
-}
-
-// Limpia automáticamente citas no confirmadas después de pasar la ventana de 15 min (45 min antes de la cita)
+// Limpia automáticamente citas no confirmadas después de pasar su ventana de confirmación
 async function sweepUnconfirmedExpiredBookings() {
   if (!isLoaded) return;
   const nowMs = Date.now();
@@ -79,8 +74,13 @@ async function sweepUnconfirmedExpiredBookings() {
     for (const item of bookings[dateRaw]) {
       const slot = typeof item === 'string' ? item : item.slot;
       const confirmed = typeof item === 'object' ? !!item.confirmed : false;
+      const createdAt = (typeof item === 'object' && item.createdAt) ? item.createdAt : 0;
+      const isLastMinute = typeof item === 'object' ? !!item.isLastMinute : false;
       const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
-      const deadlineMs = apptMs - 45 * 60 * 1000; // 1h antes + 15 min de tolerancia = 45 min antes
+
+      const deadlineMs = isLastMinute
+        ? Math.min(apptMs, createdAt + 10 * 60 * 1000) // 10 min para reservas de última hora
+        : apptMs - 45 * 60 * 1000; // 1h antes + 15 min de tolerancia = 45 min antes
 
       if (!confirmed && nowMs >= deadlineMs && nowMs < apptMs + 2 * 60 * 60 * 1000) {
         changed = true;
@@ -253,6 +253,13 @@ app.post('/api/book', async (req, res) => {
     return res.status(409).json({ error: 'Este día se encuentra cerrado por la barbería.' });
   }
 
+  const apptMs = parseMexicoDateTimeMs(dateRaw, timeSlot);
+  if (now >= apptMs) {
+    return res.status(409).json({ error: 'Este horario ya pasó y se cerró automáticamente.' });
+  }
+
+  const isLastMinute = (apptMs - now) < 60 * 60 * 1000;
+
   if (!bookings[dateRaw]) {
     bookings[dateRaw] = [];
   }
@@ -267,6 +274,7 @@ app.post('/api/book', async (req, res) => {
     clientName: clientName || 'Cliente',
     clientPhone: cleanPhone,
     confirmed: false,
+    isLastMinute: isLastMinute,
     createdAt: now
   });
 

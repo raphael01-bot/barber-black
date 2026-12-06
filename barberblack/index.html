@@ -104,7 +104,7 @@
         <p><strong class="text-zinc-400">Chances usadas (4h):</strong> <span id="myBookingAttempts" class="text-zinc-300 font-semibold">1 de 2</span></p>
       </div>
 
-      <!-- BLOQUE DE CONFIRMACIÓN 1 HORA ANTES (VENTANA DE 15 MINUTOS) -->
+      <!-- BLOQUE DE CONFIRMACIÓN (1 HORA ANTES O 10 MIN EN RESERVA DE ÚLTIMA HORA) -->
       <div id="attendanceConfirmBox" class="hidden bg-emerald-950/40 border-2 border-emerald-500 rounded-xl p-3 space-y-2.5 shadow-lg">
         <div class="flex items-center justify-between">
           <span class="text-xs font-black text-emerald-300 uppercase flex items-center gap-1.5">
@@ -114,7 +114,7 @@
             15:00
           </span>
         </div>
-        <p class="text-[11px] text-zinc-200 leading-snug">
+        <p id="attendanceConfirmDesc" class="text-[11px] text-zinc-200 leading-snug">
           Tu cita es en menos de 1 hora. Confirma tu asistencia antes de que acaben los 15 minutos o el horario se liberará automáticamente.
         </p>
         <button type="button" onclick="confirmAttendanceNow()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95">
@@ -309,7 +309,7 @@
     </div>
   </div>
 
-  <!-- MODAL DE AVISO OBLIGATORIO AL AGENDAR (CONFIRMACIÓN 1 HORA ANTES) -->
+  <!-- MODAL DE AVISO OBLIGATORIO AL AGENDAR (CONFIRMACIÓN 1 HORA ANTES O 10 MIN ÚLTIMA HORA) -->
   <div id="bookingReminderNoticeModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-zinc-900 border-2 border-amber-400/70 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl space-y-4">
       <div class="w-14 h-14 bg-amber-500/20 border border-amber-400/50 rounded-full flex items-center justify-center mx-auto text-amber-400 text-2xl">
@@ -317,10 +317,10 @@
       </div>
       <div class="space-y-2">
         <h3 class="font-cinzel text-lg font-bold text-amber-400">¡Cita Apartada!</h3>
-        <p class="text-xs text-zinc-200 leading-relaxed">
+        <p id="bookingNoticeMainText" class="text-xs text-zinc-200 leading-relaxed">
           ⚠️ <strong class="text-amber-300">Importante:</strong> Debes ingresar a este sitio web <strong class="text-white underline">1 hora antes</strong> de tu cita (<span id="noticeSlotTime" class="text-amber-400 font-bold"></span>) para presionar el botón de <strong class="text-emerald-400">Confirmar Asistencia</strong>.
         </p>
-        <p class="text-[11px] text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 leading-snug">
+        <p id="bookingNoticeSubText" class="text-[11px] text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 leading-snug">
           Si no confirmas en esa ventana de 15 minutos, <strong>tu cita quedará cancelada</strong> y el horario se liberará automáticamente para otro cliente.
         </p>
         <p id="iosCalendarAutoNotice" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2 leading-snug">
@@ -997,6 +997,17 @@
       return new Date(year, month - 1, day, hours, minutes, 0);
     }
 
+    function isSlotInPast(dateRaw, timeSlot) {
+      const slotDate = parseAppointmentDateTime(dateRaw, timeSlot);
+      return Date.now() >= slotDate.getTime();
+    }
+
+    function isLastMinuteSlot(dateRaw, timeSlot) {
+      const slotDate = parseAppointmentDateTime(dateRaw, timeSlot);
+      const diffMs = slotDate.getTime() - Date.now();
+      return diffMs > 0 && diffMs < 60 * 60 * 1000;
+    }
+
     function syncMyActiveBookingStatusFromCloud() {
       if (!myActiveBooking) return;
       const dayList = cloudBookings[myActiveBooking.dateRaw] || [];
@@ -1035,11 +1046,17 @@
       if (!myActiveBooking) return;
 
       const apptDate = parseAppointmentDateTime(myActiveBooking.dateRaw, myActiveBooking.timeSlot);
-      const oneHourBefore = new Date(apptDate.getTime() - 60 * 60 * 1000);
-      const deadline = new Date(oneHourBefore.getTime() + 15 * 60 * 1000);
+      const isLastMinute = !!myActiveBooking.isLastMinute;
+      const windowStart = isLastMinute
+        ? new Date(myActiveBooking.bookedAt || Date.now())
+        : new Date(apptDate.getTime() - 60 * 60 * 1000);
+      const deadline = isLastMinute
+        ? new Date(Math.min(apptDate.getTime(), windowStart.getTime() + 10 * 60 * 1000))
+        : new Date(windowStart.getTime() + 15 * 60 * 1000);
       const now = new Date();
 
       const confirmBox = document.getElementById('attendanceConfirmBox');
+      const confirmDesc = document.getElementById('attendanceConfirmDesc');
       const reminderBar = document.getElementById('reminderInfoBar');
       const statusEl = document.getElementById('reminderStatusText');
       const timerEl = document.getElementById('confirmCountdownTimer');
@@ -1051,17 +1068,22 @@
         return;
       }
 
-      if (now < oneHourBefore) {
+      if (!isLastMinute && now < windowStart) {
         if (confirmBox) confirmBox.classList.add('hidden');
         if (reminderBar) reminderBar.classList.remove('hidden');
-        const alertHourStr = oneHourBefore.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        const alertHourStr = windowStart.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
         if (statusEl) statusEl.innerText = `Aviso automático a las ${alertHourStr} (1h antes)`;
         return;
       }
 
-      if (now >= oneHourBefore && now < deadline) {
+      if (now >= windowStart && now < deadline) {
         if (confirmBox) confirmBox.classList.remove('hidden');
         if (reminderBar) reminderBar.classList.add('hidden');
+        if (confirmDesc) {
+          confirmDesc.innerText = isLastMinute
+            ? "Reserva de última hora: sé puntual y confirma tu asistencia en menos de 10 minutos o el horario se liberará."
+            : "Tu cita es en menos de 1 hora. Confirma tu asistencia antes de que acaben los 15 minutos o el horario se liberará automáticamente.";
+        }
 
         const remainingMs = deadline.getTime() - now.getTime();
         const mins = Math.floor(remainingMs / 60000);
@@ -1074,7 +1096,9 @@
           oneHourNotifSent = true;
           sendNativeAppointmentNotification(
             "🦁 ¡Confirma tu cita! - The Black Lion",
-            `Tu cita es en 1 hora (${myActiveBooking.timeSlot}). Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`
+            isLastMinute
+              ? `Cita próxima (${myActiveBooking.timeSlot}). Sé puntual y confirma en menos de 10 minutos.`
+              : `Tu cita es en 1 hora (${myActiveBooking.timeSlot}). Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`
           );
         }
         return;
@@ -1083,7 +1107,11 @@
       if (now >= deadline && !myActiveBooking.confirmed) {
         const { dateRaw, timeSlot } = myActiveBooking;
         removeBookingFromMemory(dateRaw, timeSlot);
-        clearExpiredOrCancelledMyBooking("⏰ Han pasado los 15 minutos sin confirmar asistencia. Tu horario ha sido liberado automáticamente.");
+        clearExpiredOrCancelledMyBooking(
+          isLastMinute
+            ? "⏰ Pasaron los 10 minutos sin confirmar tu cita de última hora. El horario se liberó automáticamente."
+            : "⏰ Han pasado los 15 minutos sin confirmar asistencia. Tu horario ha sido liberado automáticamente."
+        );
         renderTimeSlots();
         updateSummaryUI();
         try {
@@ -1200,6 +1228,9 @@
           if (myActiveBooking.confirmed) {
             badge.className = "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
             badge.innerText = "Asistencia Confirmada";
+          } else if (myActiveBooking.isLastMinute) {
+            badge.className = "bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
+            badge.innerText = "Confirmar en < 10 min";
           } else {
             badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
             badge.innerText = "Confirmar 1h antes";
@@ -1497,13 +1528,15 @@
       const daySlots = getSlotsForDate(selectedDate.raw);
 
       daySlots.forEach(slot => {
+        const isPast = isSlotInPast(selectedDate.raw, slot);
         const isBooked = bookedSlots.includes(slot);
+        const isUnavailable = isPast || isBooked;
         const isSel = selectedTimeSlot === slot;
 
         const btn = document.createElement('button');
-        btn.disabled = isBooked;
+        btn.disabled = isUnavailable;
         
-        if (!isBooked) {
+        if (!isUnavailable) {
           btn.onclick = () => {
             selectedTimeSlot = slot;
             renderTimeSlots();
@@ -1515,17 +1548,19 @@
         }
 
         btn.className = `py-2.5 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${
-          isBooked
-            ? 'bg-zinc-950/80 border-rose-900/30 text-zinc-600 cursor-not-allowed opacity-60'
-            : isSel
-              ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-md shadow-amber-500/10'
-              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-amber-400/50 hover:text-white'
+          isPast
+            ? 'bg-zinc-950/60 border-zinc-800/60 text-zinc-600 cursor-not-allowed opacity-45'
+            : isBooked
+              ? 'bg-zinc-950/80 border-rose-900/30 text-zinc-600 cursor-not-allowed opacity-60'
+              : isSel
+                ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-md shadow-amber-500/10'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-amber-400/50 hover:text-white'
         }`;
 
         btn.innerHTML = `
-          <span>${slot}</span>
-          <span class="text-[9px] ${isBooked ? 'text-rose-500' : isSel ? 'text-amber-400 font-black' : 'text-emerald-400'} font-semibold flex items-center gap-1">
-            ${isBooked ? '<i class="fa-solid fa-lock text-[8px]"></i> Ocupado' : '<i class="fa-solid fa-circle text-[6px]"></i> Disponible'}
+          <span class="${isPast ? 'line-through' : ''}">${slot}</span>
+          <span class="text-[9px] ${isPast ? 'text-zinc-500' : isBooked ? 'text-rose-500' : isSel ? 'text-amber-400 font-black' : 'text-emerald-400'} font-semibold flex items-center gap-1">
+            ${isPast ? '<i class="fa-regular fa-clock text-[8px]"></i> Pasado' : isBooked ? '<i class="fa-solid fa-lock text-[8px]"></i> Ocupado' : '<i class="fa-solid fa-circle text-[6px]"></i> Disponible'}
           </span>
         `;
         container.appendChild(btn);
@@ -1571,6 +1606,14 @@
 
       if (pausedDays.includes(selectedDate.raw)) {
         showModal("Este día se encuentra pausado por la barbería. Elige otro día disponible.");
+        return;
+      }
+
+      if (isSlotInPast(selectedDate.raw, selectedTimeSlot)) {
+        showModal("⏰ Este horario ya pasó y se cerró automáticamente. Por favor elige un horario próximo disponible.");
+        selectedTimeSlot = null;
+        renderTimeSlots();
+        updateSummaryUI();
         return;
       }
 
@@ -1632,6 +1675,7 @@
       const servicesNames = selectedServices.map(s => s.name).join(', ');
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');
       const total = selectedServices.reduce((sum, item) => sum + item.price, 0);
+      const lastMinuteBooking = isLastMinuteSlot(dateToBook.raw, slotToBook);
 
       oneHourNotifSent = false;
       myActiveBooking = {
@@ -1642,7 +1686,9 @@
         clientPhone: phone,
         servicesList: servicesNames,
         paymentMethod: selectedPaymentMethod,
-        confirmed: false
+        confirmed: false,
+        isLastMinute: lastMinuteBooking,
+        bookedAt: Date.now()
       };
       try {
         localStorage.setItem('black_lion_my_booking', JSON.stringify(myActiveBooking));
@@ -1661,7 +1707,9 @@
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
       msg += `💰 *Total Estimado:* $${total}\n`;
       msg += `📍 *Ubicación:* Av. Océano de las Tempestades Mz. 44 Lt. 5\n\n`;
-      msg += `Confirmo que recibiré mi recordatorio 1 hora antes para validar asistencia. ¡Gracias!`;
+      msg += lastMinuteBooking
+        ? `Confirmo que es una cita próxima, seré puntual y validé mi asistencia en menos de 10 minutos. ¡Gracias!`
+        : `Confirmo que recibiré mi recordatorio 1 hora antes para validar asistencia. ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       
@@ -1671,8 +1719,17 @@
       btnConfirm.innerHTML = `<i class="fa-brands fa-whatsapp text-xl"></i><span>Confirmar Cita por WhatsApp</span>`;
 
       pendingWhatsAppUrl = waUrl;
-      const noticeTimeEl = document.getElementById('noticeSlotTime');
-      if (noticeTimeEl) noticeTimeEl.innerText = `${dateToBook.label} - ${slotToBook}`;
+      const noticeMainEl = document.getElementById('bookingNoticeMainText');
+      const noticeSubEl = document.getElementById('bookingNoticeSubText');
+      if (noticeMainEl && noticeSubEl) {
+        if (lastMinuteBooking) {
+          noticeMainEl.innerHTML = `⚡ <strong class="text-amber-300">Cita Próxima (${dateToBook.label} - ${slotToBook}):</strong> Tu cita es en menos de 1 hora. Por favor <strong class="text-white underline">sé muy puntual</strong> y presiona <strong class="text-emerald-400">Confirmar Asistencia</strong> en menos de <strong>10 minutos</strong>.`;
+          noticeSubEl.innerHTML = `Si no confirmas tu asistencia en los próximos <strong>10 minutos</strong>, la cita se cancelará y el lugar volverá a quedar libre.`;
+        } else {
+          noticeMainEl.innerHTML = `⚠️ <strong class="text-amber-300">Importante:</strong> Debes ingresar a este sitio web <strong class="text-white underline">1 hora antes</strong> de tu cita (<span class="text-amber-400 font-bold">${dateToBook.label} - ${slotToBook}</span>) para presionar el botón de <strong class="text-emerald-400">Confirmar Asistencia</strong>.`;
+          noticeSubEl.innerHTML = `Si no confirmas en esa ventana de 15 minutos, <strong>tu cita quedará cancelada</strong> y el horario se liberará automáticamente para otro cliente.`;
+        }
+      }
 
       const iosNotice = document.getElementById('iosCalendarAutoNotice');
       const iosCalBtn = document.getElementById('btnIosAddCalendarModal');
