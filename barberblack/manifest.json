@@ -1,19 +1,13 @@
 {
 "name": "The Black Lion Barber Shop",
 "short_name": "Black Lion",
-"description": "Menú y reservación de citas en línea - The Black Lion Barber Shop CDMX",
+"description": "Reserva de citas y menú de servicios - The Black Lion Barber Shop CDMX",
 "start_url": "/",
 "display": "standalone",
 "background_color": "#09090b",
 "theme_color": "#09090b",
 "orientation": "portrait",
 "icons": [
-{
-"src": "https://cdn-icons-png.flaticon.com/512/1057/1057370.png",
-"sizes": "192x192",
-"type": "image/png",
-"purpose": "any maskable"
-},
 {
 "src": "https://cdn-icons-png.flaticon.com/512/1057/1057370.png",
 "sizes": "512x512",
