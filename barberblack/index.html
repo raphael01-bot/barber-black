@@ -528,17 +528,20 @@
     ];
 
     const LONG_PACKAGE_IDS = new Set(['p1', 'p2', 'p6', 'p7']);
+    const ONE_HOUR_PACKAGE_IDS = new Set(['p3', 'p4', 'p5']);
     const LONG_PACKAGE_NAMES = ['black', 'lion', 'black basic', 'lion full'];
 
     function itemRequiresTwoSlots(item) {
       if (!item) return false;
-      if (Number(item.slotsNeeded) === 2) return true;
+      if (String(item.id || '').startsWith('s') || ONE_HOUR_PACKAGE_IDS.has(item.id)) return false;
       if (LONG_PACKAGE_IDS.has(item.id)) return true;
+      if (Number(item.slotsNeeded) === 2) return true;
       const cleanName = String(item.name || '').trim().toLowerCase();
       return LONG_PACKAGE_NAMES.includes(cleanName);
     }
 
     function getRequiredSlotsCount() {
+      if (selectedServices.length === 0) return 1;
       return selectedServices.some(item => itemRequiresTwoSlots(item)) ? 2 : 1;
     }
 
@@ -1619,8 +1622,9 @@
       } else {
         selectedServices.push(item);
       }
-      // Si el nuevo servicio requiere 2 bloques y el horario seleccionado ya no tiene el siguiente libre, limpiar selección
-      if (selectedDate && selectedTimeSlot && getRequiredSlotsCount() === 2) {
+      // Recalcular si requiere 1 o 2 horarios según los servicios actuales seleccionados
+      const needsTwo = getRequiredSlotsCount() === 2;
+      if (selectedDate && selectedTimeSlot && needsTwo) {
         const nextSlot = getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot);
         const bookedSlots = getBookedSlotNames(selectedDate.raw);
         if (!nextSlot || bookedSlots.includes(nextSlot)) {
