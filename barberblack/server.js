@@ -14,22 +14,20 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
 
-// ✅ CREDENCIALES DE JSONBIN.IO CONFIGURADAS
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
 
-const CHANCES_RESET_MS = 4 * 60 * 60 * 1000; // 4 horas en milisegundos
+const CHANCES_RESET_MS = 4 * 60 * 60 * 1000;
 
 let bookings = {};
 let customCatalog = null;
 let pausedDays = [];
 let bankInfo = null;
 let customTimeSlots = null;
-let dailyTimeSlots = {}; // Horarios personalizados por fecha específica { "YYYY-MM-DD": ["12:00 PM", ...] }
-let phoneAttempts = {}; // Controla máximo 2 chances por número de teléfono cada 4 horas
+let dailyTimeSlots = {};
+let phoneAttempts = {};
 let isLoaded = false;
 
-// Limpia registros de intentos por teléfono que ya cumplieron 4 horas
 function cleanupExpiredPhoneAttempts() {
   const now = Date.now();
   let changed = false;
@@ -49,7 +47,6 @@ function cleanupExpiredPhoneAttempts() {
   return changed;
 }
 
-// Helper para convertir fecha YYYY-MM-DD y hora "01:00 PM" a timestamp en zona horaria CDMX (UTC-6)
 function parseMexicoDateTimeMs(dateRaw, timeSlot) {
   try {
     const [year, month, day] = String(dateRaw).split('-').map(Number);
@@ -59,14 +56,12 @@ function parseMexicoDateTimeMs(dateRaw, timeSlot) {
     if (modifier === 'PM' && hours !== 12) hours += 12;
     if (modifier === 'AM' && hours === 12) hours = 0;
 
-    // CDMX es UTC-6 todo el año
     return Date.UTC(year, month - 1, day, hours + 6, minutes || 0, 0);
   } catch (e) {
     return Date.now() + 86400000;
   }
 }
 
-// Limpia automáticamente citas no confirmadas después de pasar su ventana de confirmación
 async function sweepUnconfirmedExpiredBookings() {
   if (!isLoaded) return;
   const nowMs = Date.now();
@@ -84,13 +79,13 @@ async function sweepUnconfirmedExpiredBookings() {
       const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
 
       const deadlineMs = isLastMinute
-        ? Math.min(apptMs, createdAt + 10 * 60 * 1000) // 10 min para reservas de última hora
-        : apptMs - 45 * 60 * 1000; // 1h antes + 15 min de tolerancia = 45 min antes
+        ? Math.min(apptMs, createdAt + 10 * 60 * 1000)
+        : apptMs - 45 * 60 * 1000;
 
       if (!confirmed && nowMs >= deadlineMs && nowMs < apptMs + 2 * 60 * 60 * 1000) {
         changed = true;
         io.emit('bookingCancelled', { dateRaw, timeSlot: slot, reason: 'timeout' });
-        console.log(`⏰ Cita liberada automáticamente por falta de confirmación: ${dateRaw} ${slot}`);
+        console.log(`Cita liberada automaticamente por falta de confirmacion: ${dateRaw} ${slot}`);
       } else {
         validItems.push(item);
       }
@@ -105,7 +100,6 @@ async function sweepUnconfirmedExpiredBookings() {
 
 setInterval(sweepUnconfirmedExpiredBookings, 30000);
 
-// Helper HTTPS compatible con cualquier versión de Node.js en Render
 function jsonBinRequest(method, endpointPath, bodyData = null) {
   return new Promise((resolve, reject) => {
     const payload = bodyData ? JSON.stringify(bodyData) : null;
@@ -129,7 +123,7 @@ function jsonBinRequest(method, endpointPath, bodyData = null) {
         try {
           resolve(JSON.parse(raw));
         } catch (e) {
-          reject(new Error('Respuesta inválida de JSONBin'));
+          reject(new Error('Respuesta invalida de JSONBin'));
         }
       });
     });
@@ -140,7 +134,6 @@ function jsonBinRequest(method, endpointPath, bodyData = null) {
   });
 }
 
-// Función para leer los datos guardados en la nube al despertar Render
 async function loadFromCloud() {
   try {
     const data = await jsonBinRequest('GET', `/v3/b/${JSONBIN_BIN_ID}/latest`);
@@ -153,18 +146,17 @@ async function loadFromCloud() {
       dailyTimeSlots = (data.record.dailyTimeSlots && typeof data.record.dailyTimeSlots === 'object') ? data.record.dailyTimeSlots : {};
       phoneAttempts = data.record.phoneAttempts || {};
       cleanupExpiredPhoneAttempts();
-      console.log("✅ Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "días con citas");
+      console.log("Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "dias con citas");
     } else {
-      console.warn("⚠️ Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
+      console.warn("Respuesta inesperada de JSONBin al cargar:", JSON.stringify(data));
     }
   } catch (err) {
-    console.error("❌ Error al cargar de JSONBin:", err.message);
+    console.error("Error al cargar de JSONBin:", err.message);
   } finally {
     isLoaded = true;
   }
 }
 
-// Función para guardar cualquier cambio en la nube esperando confirmación real
 async function saveToCloud() {
   try {
     const res = await jsonBinRequest('PUT', `/v3/b/${JSONBIN_BIN_ID}`, {
@@ -177,21 +169,19 @@ async function saveToCloud() {
       phoneAttempts: phoneAttempts
     });
     if (res && res.record) {
-      console.log("☁️ Cambios respaldados en JSONBin con éxito");
+      console.log("Cambios respaldados en JSONBin con exito");
     } else {
-      console.error("⚠️ JSONBin no confirmó el guardado:", JSON.stringify(res));
+      console.error("JSONBin no confirmo el guardado:", JSON.stringify(res));
     }
   } catch (err) {
-    console.error("❌ Error al guardar en JSONBin:", err.message);
+    console.error("Error al guardar en JSONBin:", err.message);
   }
 }
 
-// Ruta ligera para mantener despierto Render con UptimeRobot / Cron-job
 app.get('/ping', (req, res) => {
   res.status(200).send('OK');
 });
 
-// Rutas explícitas para PWA (manifest.json y sw.js sin caché agresivo)
 app.get('/manifest.json', (req, res) => {
   res.setHeader('Content-Type', 'application/manifest+json');
   res.sendFile(path.join(__dirname, 'manifest.json'));
@@ -203,14 +193,12 @@ app.get('/sw.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'sw.js'));
 });
 
-// Servir la página web HTML
 app.use(express.static(__dirname));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Ruta HTTP para obtener el estado actual al instante
 app.get('/api/state', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -227,17 +215,71 @@ app.get('/api/state', async (req, res) => {
   });
 });
 
-// Ruta HTTP atómica para reservar cita al instante (máximo 2 chances cada 4 horas)
+app.post('/api/find-booking', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  await sweepUnconfirmedExpiredBookings();
+
+  const cleanPhone = String((req.body && req.body.phone) || '').replace(/\D/g, '');
+  if (cleanPhone.length < 8) {
+    return res.status(400).json({ error: 'Ingresa un numero de telefono valido (minimo 8 digitos).' });
+  }
+
+  const nowMs = Date.now();
+  let foundBooking = null;
+
+  const sortedDates = Object.keys(bookings).sort();
+  for (const dateRaw of sortedDates) {
+    const list = bookings[dateRaw];
+    if (!Array.isArray(list)) continue;
+
+    for (const item of list) {
+      if (typeof item === 'object' && item.clientPhone && !item.isContinuation) {
+        const storedPhone = String(item.clientPhone).replace(/\D/g, '');
+        if (storedPhone && (storedPhone === cleanPhone || storedPhone.endsWith(cleanPhone.slice(-10)) || cleanPhone.endsWith(storedPhone.slice(-10)))) {
+          const apptMs = parseMexicoDateTimeMs(dateRaw, item.slot);
+          if (apptMs + 60 * 60 * 1000 >= nowMs) {
+            foundBooking = {
+              dateRaw,
+              timeSlot: item.slot,
+              secondarySlot: item.secondarySlot || null,
+              clientName: item.clientName || 'Cliente',
+              clientPhone: storedPhone,
+              servicesList: item.servicesList || 'Servicios reservados',
+              paymentMethod: item.paymentMethod || 'Efectivo',
+              confirmed: !!item.confirmed,
+              isLastMinute: !!item.isLastMinute,
+              bookedAt: item.createdAt || nowMs
+            };
+          }
+        }
+      }
+    }
+  }
+
+  if (!foundBooking) {
+    return res.status(404).json({ error: 'No encontramos ninguna cita activa proxima con ese numero de telefono.' });
+  }
+
+  return res.json({ success: true, booking: foundBooking });
+});
+
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
   cleanupExpiredPhoneAttempts();
 
-  const { dateRaw, timeSlot, clientName, clientPhone } = req.body || {};
+  const { dateRaw, timeSlot, secondarySlot, clientName, clientPhone, servicesList, paymentMethod } = req.body || {};
 
   if (!dateRaw || !timeSlot) {
     return res.status(400).json({ error: 'Datos de cita incompletos.' });
+  }
+
+  const nameWords = String(clientName || '').trim().split(/\s+/).filter(w => w.length >= 2);
+  if (nameWords.length < 2) {
+    return res.status(400).json({ error: 'Por favor ingresa tu Nombre y Apellido completos para agendar.' });
   }
 
   const cleanPhone = String(clientPhone || '').replace(/\D/g, '');
@@ -250,17 +292,17 @@ app.post('/api/book', async (req, res) => {
     const remMs = Math.max(0, CHANCES_RESET_MS - (now - firstAt));
     const remHours = Math.ceil(remMs / (60 * 60 * 1000));
     return res.status(403).json({
-      error: `Has agotado tus 2 oportunidades para agendar cita. Se restablecerán automáticamente en aproximadamente ${remHours} hora(s).`
+      error: `Has agotado tus 2 oportunidades para agendar cita. Se restableceran automaticamente en aproximadamente ${remHours} hora(s).`
     });
   }
 
   if (pausedDays.includes(dateRaw)) {
-    return res.status(409).json({ error: 'Este día se encuentra cerrado por la barbería.' });
+    return res.status(409).json({ error: 'Este dia se encuentra cerrado por la barberia.' });
   }
 
   const apptMs = parseMexicoDateTimeMs(dateRaw, timeSlot);
   if (now >= apptMs) {
-    return res.status(409).json({ error: 'Este horario ya pasó y se cerró automáticamente.' });
+    return res.status(409).json({ error: 'Este horario ya paso y se cerro automaticamente.' });
   }
 
   const isLastMinute = (apptMs - now) < 60 * 60 * 1000;
@@ -274,14 +316,41 @@ app.post('/api/book', async (req, res) => {
     return res.status(409).json({ error: 'Otro cliente acaba de reservar este horario.' });
   }
 
+  if (secondarySlot) {
+    const secondBooked = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === secondarySlot);
+    if (secondBooked) {
+      return res.status(409).json({
+        error: `Este paquete dura mas de 1 hora y requiere tambien el horario de las ${secondarySlot}, el cual ya esta ocupado. Elige otro horario con 2 espacios seguidos.`
+      });
+    }
+  }
+
   bookings[dateRaw].push({
     slot: timeSlot,
-    clientName: clientName || 'Cliente',
+    secondarySlot: secondarySlot || null,
+    clientName: String(clientName).trim(),
     clientPhone: cleanPhone,
+    servicesList: servicesList || 'Servicios reservados',
+    paymentMethod: paymentMethod || 'Efectivo',
     confirmed: false,
     isLastMinute: isLastMinute,
     createdAt: now
   });
+
+  if (secondarySlot) {
+    bookings[dateRaw].push({
+      slot: secondarySlot,
+      parentSlot: timeSlot,
+      isContinuation: true,
+      clientName: String(clientName).trim(),
+      clientPhone: cleanPhone,
+      servicesList: `${servicesList || 'Paquete'} (2da hora)`,
+      paymentMethod: paymentMethod || 'Efectivo',
+      confirmed: false,
+      isLastMinute: isLastMinute,
+      createdAt: now
+    });
+  }
 
   if (cleanPhone) {
     const existingFirstAt = (phoneRecord && typeof phoneRecord === 'object' && phoneRecord.firstAttemptAt) ? phoneRecord.firstAttemptAt : now;
@@ -292,12 +361,14 @@ app.post('/api/book', async (req, res) => {
   }
 
   io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
+  if (secondarySlot) {
+    io.emit('bookingUpdated', { dateRaw, timeSlot: secondarySlot, confirmed: false });
+  }
   await saveToCloud();
 
   return res.json({ success: true, bookings });
 });
 
-// Ruta HTTP para confirmar asistencia 1 hora antes
 app.post('/api/confirm-attendance', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -308,27 +379,47 @@ app.post('/api/confirm-attendance', async (req, res) => {
     if (found && typeof found === 'object') {
       found.confirmed = true;
       io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: true });
+
+      if (found.secondarySlot) {
+        const secondItem = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === found.secondarySlot);
+        if (secondItem) {
+          secondItem.confirmed = true;
+          io.emit('bookingUpdated', { dateRaw, timeSlot: found.secondarySlot, confirmed: true });
+        }
+      }
       await saveToCloud();
     }
   }
   return res.json({ success: true });
 });
 
-// Ruta HTTP para cancelar y liberar horario al instante
 app.post('/api/cancel', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
   const { dateRaw, timeSlot, reason } = req.body || {};
-  if (dateRaw && timeSlot && bookings[dateRaw]) {
-    bookings[dateRaw] = bookings[dateRaw].filter(item => (typeof item === 'string' ? item : item.slot) !== timeSlot);
-    io.emit('bookingCancelled', { dateRaw, timeSlot, reason });
+  if (dateRaw && timeSlot && Array.isArray(bookings[dateRaw])) {
+    const targetObj = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === timeSlot);
+    const linkedSecond = targetObj && targetObj.secondarySlot ? targetObj.secondarySlot : null;
+    const linkedParent = targetObj && targetObj.parentSlot ? targetObj.parentSlot : null;
+
+    const slotsToRemove = new Set([timeSlot]);
+    if (linkedSecond) slotsToRemove.add(linkedSecond);
+    if (linkedParent) slotsToRemove.add(linkedParent);
+
+    bookings[dateRaw] = bookings[dateRaw].filter(item => {
+      const s = typeof item === 'string' ? item : item.slot;
+      return !slotsToRemove.has(s);
+    });
+
+    slotsToRemove.forEach(s => {
+      io.emit('bookingCancelled', { dateRaw, timeSlot: s, reason });
+    });
     await saveToCloud();
   }
   return res.json({ success: true, bookings });
 });
 
-// Ruta HTTP para guardar configuración del dueño
 app.post('/api/admin/save', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -360,7 +451,6 @@ app.post('/api/admin/save', async (req, res) => {
   return res.json({ success: true });
 });
 
-// Manejo de conexiones en tiempo real
 io.on('connection', async (socket) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -430,7 +520,6 @@ io.on('connection', async (socket) => {
   });
 });
 
-// Arrancar servidor cargando primero la memoria en la nube
 loadFromCloud().then(() => {
   server.listen(PORT, () => {
     console.log(`Servidor activo en el puerto ${PORT}`);

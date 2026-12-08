@@ -252,8 +252,8 @@
       <!-- DATOS DEL CLIENTE -->
       <div class="space-y-2 pt-2 border-t border-zinc-800">
         <label class="text-xs font-bold text-zinc-300 block">4. Tus Datos para Confirmar:</label>
-        <input type="text" id="clientName" placeholder="Nombre completo" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
-        <input type="tel" id="clientPhone" placeholder="Teléfono de contacto" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
+        <input type="text" id="clientName" placeholder="Nombre y Apellido (ej. Carlos Méndez)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
+        <input type="tel" id="clientPhone" placeholder="Teléfono de contacto (10 dígitos)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
         <p class="text-[10px] text-zinc-400 flex items-center gap-1.5 pt-1">
           <i class="fa-solid fa-bell text-amber-400"></i>
           <span>1 hora antes te llegará una notificación; tendrás 15 min para confirmar o se liberará tu lugar.</span>
@@ -473,6 +473,10 @@
           </select>
           <input type="number" id="newItemPrice" placeholder="Precio ($)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
         </div>
+        <select id="newItemDuration" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+          <option value="1">Duración: 1 hora (ocupa 1 horario)</option>
+          <option value="2">Duración: 1h 30m (ocupa 2 horarios seguidos)</option>
+        </select>
         <input type="text" id="newItemName" placeholder="Nombre (ej. Promo Fin de Semana)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemDesc" placeholder="Descripción (ej. Corte + Barba + Ceja)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
         <input type="text" id="newItemTag" placeholder="Etiqueta opcional (ej. OFERTA, NUEVO)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
@@ -506,22 +510,44 @@
     const ADMIN_PASS = "blacklion2026";
 
     const DEFAULT_SERVICES = [
-      { id: 's1', name: 'Corte de Cabello', price: 150, icon: 'fa-scissors', desc: 'Corte profesional adaptado a tu estilo y fisonomía.' },
-      { id: 's2', name: 'Barba', price: 80, icon: 'fa-user-ninja', desc: 'Perfilado, recorte y alineación precisa de barba.' },
-      { id: 's3', name: 'Ceja', price: 50, icon: 'fa-eye', desc: 'Diseño y limpieza de cejas masculina.' },
-      { id: 's4', name: 'Afeitado', price: 60, icon: 'fa-razor', desc: 'Afeitado tradicional con navaja y tratamiento refrescante.' },
-      { id: 's5', name: 'Facial', price: 100, icon: 'fa-sparkles', desc: 'Exfoliación y limpieza facial para revitalizar tu piel.' }
+      { id: 's1', name: 'Corte de Cabello', price: 150, slotsNeeded: 1, icon: 'fa-scissors', desc: 'Corte profesional adaptado a tu estilo y fisonomía.' },
+      { id: 's2', name: 'Barba', price: 80, slotsNeeded: 1, icon: 'fa-user-ninja', desc: 'Perfilado, recorte y alineación precisa de barba.' },
+      { id: 's3', name: 'Ceja', price: 50, slotsNeeded: 1, icon: 'fa-eye', desc: 'Diseño y limpieza de cejas masculina.' },
+      { id: 's4', name: 'Afeitado', price: 60, slotsNeeded: 1, icon: 'fa-razor', desc: 'Afeitado tradicional con navaja y tratamiento refrescante.' },
+      { id: 's5', name: 'Facial', price: 100, slotsNeeded: 1, icon: 'fa-sparkles', desc: 'Exfoliación y limpieza facial para revitalizar tu piel.' }
     ];
 
     const DEFAULT_PACKAGES = [
-      { id: 'p1', name: 'Black', price: 240, desc: 'Corte de Cabello + Barba + Ceja', tag: 'Popular' },
-      { id: 'p2', name: 'Lion', price: 280, desc: 'Corte de Cabello + Barba + Facial', tag: 'Recomendado' },
-      { id: 'p3', name: 'Basic Shaver', price: 150, desc: 'Afeitado + Ceja + Barba' },
-      { id: 'p4', name: 'Lion Shaver', price: 200, desc: 'Afeitado + Barba + Facial' },
-      { id: 'p5', name: 'Black Shaver', price: 230, desc: 'Afeitado + Barba + Facial + Ceja' },
-      { id: 'p6', name: 'Black Basic', price: 250, desc: 'Corte + Ceja + Facial' },
-      { id: 'p7', name: 'Lion Full', price: 350, desc: 'Corte + Barba + Facial + Ceja', tag: 'VIP Full' }
+      { id: 'p1', name: 'Black', price: 240, slotsNeeded: 2, desc: 'Corte de Cabello + Barba + Ceja (Duración: 1h 30m)', tag: 'Popular' },
+      { id: 'p2', name: 'Lion', price: 280, slotsNeeded: 2, desc: 'Corte de Cabello + Barba + Facial (Duración: 1h 30m)', tag: 'Recomendado' },
+      { id: 'p3', name: 'Basic Shaver', price: 150, slotsNeeded: 1, desc: 'Afeitado + Ceja + Barba (Duración: 1h)' },
+      { id: 'p4', name: 'Lion Shaver', price: 200, slotsNeeded: 1, desc: 'Afeitado + Barba + Facial (Duración: 1h)' },
+      { id: 'p5', name: 'Black Shaver', price: 230, slotsNeeded: 1, desc: 'Afeitado + Barba + Facial + Ceja (Duración: 1h)' },
+      { id: 'p6', name: 'Black Basic', price: 250, slotsNeeded: 2, desc: 'Corte + Ceja + Facial (Duración: 1h 30m)' },
+      { id: 'p7', name: 'Lion Full', price: 350, slotsNeeded: 2, desc: 'Corte + Barba + Facial + Ceja (Duración: 1h 30m)', tag: 'VIP Full' }
     ];
+
+    const LONG_PACKAGE_IDS = new Set(['p1', 'p2', 'p6', 'p7']);
+    const LONG_PACKAGE_NAMES = ['black', 'lion', 'black basic', 'lion full'];
+
+    function itemRequiresTwoSlots(item) {
+      if (!item) return false;
+      if (Number(item.slotsNeeded) === 2) return true;
+      if (LONG_PACKAGE_IDS.has(item.id)) return true;
+      const cleanName = String(item.name || '').trim().toLowerCase();
+      return LONG_PACKAGE_NAMES.includes(cleanName);
+    }
+
+    function getRequiredSlotsCount() {
+      return selectedServices.some(item => itemRequiresTwoSlots(item)) ? 2 : 1;
+    }
+
+    function getConsecutiveNextSlot(dateRaw, timeSlot) {
+      const daySlots = getSlotsForDate(dateRaw);
+      const idx = daySlots.indexOf(timeSlot);
+      if (idx === -1 || idx + 1 >= daySlots.length) return null;
+      return daySlots[idx + 1];
+    }
 
     let SERVICES = [...DEFAULT_SERVICES];
     let PACKAGES = [...DEFAULT_PACKAGES];
@@ -896,6 +922,7 @@
           dateRaw: b.dateRaw,
           dateLabel: formatDateRawToLabel(b.dateRaw),
           timeSlot: b.timeSlot,
+          secondarySlot: b.secondarySlot || null,
           clientName: b.clientName,
           clientPhone: b.clientPhone,
           servicesList: b.servicesList,
@@ -1269,8 +1296,9 @@
       }
 
       if (now >= deadline && !myActiveBooking.confirmed) {
-        const { dateRaw, timeSlot } = myActiveBooking;
+        const { dateRaw, timeSlot, secondarySlot } = myActiveBooking;
         removeBookingFromMemory(dateRaw, timeSlot);
+        if (secondarySlot) removeBookingFromMemory(dateRaw, secondarySlot);
         clearExpiredOrCancelledMyBooking(
           isLastMinute
             ? "⏰ Pasaron los 10 minutos sin confirmar tu cita de última hora. El horario se liberó automáticamente."
@@ -1311,7 +1339,7 @@
       let msg = `✅ *CONFIRMACIÓN DE ASISTENCIA - THE BLACK LION* ✅\n\n`;
       msg += `👤 *Cliente:* ${myActiveBooking.clientName}\n`;
       msg += `📅 *Día:* ${myActiveBooking.dateLabel}\n`;
-      msg += `⏰ *Hora:* ${myActiveBooking.timeSlot}\n`;
+      msg += `⏰ *Hora:* ${myActiveBooking.secondarySlot ? `${myActiveBooking.timeSlot} (bloque hasta ${myActiveBooking.secondarySlot})` : myActiveBooking.timeSlot}\n`;
       msg += `✂️ *Servicios:* ${myActiveBooking.servicesList}\n\n`;
       msg += `¡Hola! Confirmo que **SÍ asistiré** puntual a mi cita de hoy. ¡Nos vemos en un rato! 💈`;
 
@@ -1324,7 +1352,8 @@
     function downloadCalendarReminder() {
       if (!myActiveBooking) return;
       const start = parseAppointmentDateTime(myActiveBooking.dateRaw, myActiveBooking.timeSlot);
-      const end = new Date(start.getTime() + 45 * 60 * 1000);
+      const durationMins = myActiveBooking.secondarySlot ? 90 : 45;
+      const end = new Date(start.getTime() + durationMins * 60 * 1000);
 
       const formatICSDate = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
@@ -1375,7 +1404,9 @@
 
       if (myActiveBooking) {
         document.getElementById('myBookingName').innerText = myActiveBooking.clientName;
-        document.getElementById('myBookingDateTime').innerText = `${myActiveBooking.dateLabel} a las ${myActiveBooking.timeSlot}`;
+        document.getElementById('myBookingDateTime').innerText = myActiveBooking.secondarySlot
+          ? `${myActiveBooking.dateLabel} • ${myActiveBooking.timeSlot} y ${myActiveBooking.secondarySlot} (2 bloques)`
+          : `${myActiveBooking.dateLabel} a las ${myActiveBooking.timeSlot}`;
         document.getElementById('myBookingServices').innerText = myActiveBooking.servicesList;
         document.getElementById('myBookingPayment').innerText = myActiveBooking.paymentMethod || 'Efectivo';
         document.getElementById('myBookingAttempts').innerText = `${getBookingAttemptsCount()} de ${MAX_BOOKING_CHANCES}`;
@@ -1417,13 +1448,14 @@
     async function executeCancelAppointment() {
       if (!myActiveBooking) return;
 
-      const { dateRaw, dateLabel, timeSlot, clientName, clientPhone, servicesList } = myActiveBooking;
+      const { dateRaw, dateLabel, timeSlot, secondarySlot, clientName, clientPhone, servicesList } = myActiveBooking;
       const actionKey = `cancel_${dateRaw}_${timeSlot}`;
       pendingSyncActions.add(actionKey);
 
       if (reminderIntervalId) clearInterval(reminderIntervalId);
 
       removeBookingFromMemory(dateRaw, timeSlot);
+      if (secondarySlot) removeBookingFromMemory(dateRaw, secondarySlot);
       persistMyActiveBooking(null);
       myActiveBooking = null;
       oneHourNotifSent = false;
@@ -1434,6 +1466,7 @@
 
       if (socket && socket.connected) {
         socket.emit('cancelBooking', { dateRaw, timeSlot });
+        if (secondarySlot) socket.emit('cancelBooking', { dateRaw, timeSlot: secondarySlot });
       }
       try {
         await fetch('/api/cancel', {
@@ -1450,7 +1483,7 @@
       msg += `👤 *Cliente:* ${clientName}\n`;
       msg += `📞 *Teléfono:* ${clientPhone}\n`;
       msg += `📅 *Día Cancelado:* ${dateLabel}\n`;
-      msg += `⏰ *Hora Liberada:* ${timeSlot}\n`;
+      msg += `⏰ *Hora Liberada:* ${secondarySlot ? `${timeSlot} y ${secondarySlot}` : timeSlot}\n`;
       msg += `✂️ *Servicios:* ${servicesList}\n\n`;
       msg += `Informo que no podré asistir y he cancelado mi cita para liberar el horario. (Oportunidades restantes en este bloque de 4h: ${remaining}). ¡Gracias!`;
 
@@ -1546,6 +1579,7 @@
       container.innerHTML = '';
       PACKAGES.forEach(p => {
         const isSel = selectedServices.some(item => item.id === p.id);
+        const isTwoHours = itemRequiresTwoSlots(p);
         const card = document.createElement('div');
         card.onclick = () => toggleService(p);
         card.className = `p-3.5 rounded-2xl border transition-all cursor-pointer flex justify-between items-center ${
@@ -1559,9 +1593,10 @@
               <i class="fa-solid fa-crown"></i>
             </div>
             <div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <h4 class="font-bold text-xs text-white">Paquete ${p.name}</h4>
                 ${p.tag ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] px-1.5 py-0.2 rounded font-bold">${p.tag}</span>` : ''}
+                ${isTwoHours ? `<span class="bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[9px] px-1.5 py-0.2 rounded font-bold">1h 30m (2 bloques)</span>` : ''}
               </div>
               <p class="text-[11px] text-zinc-400 leading-tight mt-0.5">${p.desc}</p>
             </div>
@@ -1584,8 +1619,17 @@
       } else {
         selectedServices.push(item);
       }
+      // Si el nuevo servicio requiere 2 bloques y el horario seleccionado ya no tiene el siguiente libre, limpiar selección
+      if (selectedDate && selectedTimeSlot && getRequiredSlotsCount() === 2) {
+        const nextSlot = getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot);
+        const bookedSlots = getBookedSlotNames(selectedDate.raw);
+        if (!nextSlot || bookedSlots.includes(nextSlot)) {
+          selectedTimeSlot = null;
+        }
+      }
       renderServices();
       renderPackages();
+      renderTimeSlots();
       updateSummaryUI();
     }
 
@@ -1693,13 +1737,26 @@
       container.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 min-h-[140px]";
       const bookedSlots = getBookedSlotNames(selectedDate.raw);
       const daySlots = getSlotsForDate(selectedDate.raw);
+      const needsTwoSlots = getRequiredSlotsCount() === 2;
+      const selectedSecondSlot = (selectedTimeSlot && needsTwoSlots)
+        ? getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot)
+        : null;
 
-      daySlots.forEach(slot => {
+      if (selectedTimeSlot && needsTwoSlots && (!selectedSecondSlot || bookedSlots.includes(selectedSecondSlot))) {
+        selectedTimeSlot = null;
+      }
+
+      daySlots.forEach((slot, idx) => {
         const isPast = isSlotInPast(selectedDate.raw, slot);
         const isBooked = bookedSlots.includes(slot);
-        const isMyBookedSlot = myActiveBooking && myActiveBooking.dateRaw === selectedDate.raw && myActiveBooking.timeSlot === slot;
-        const isUnavailable = isPast || isBooked;
+        const isMyBookedSlot = myActiveBooking && myActiveBooking.dateRaw === selectedDate.raw &&
+          (myActiveBooking.timeSlot === slot || myActiveBooking.secondarySlot === slot);
+
+        const nextSlot = idx + 1 < daySlots.length ? daySlots[idx + 1] : null;
+        const missingConsecutiveSlot = needsTwoSlots && !isPast && !isBooked && (!nextSlot || bookedSlots.includes(nextSlot));
+        const isUnavailable = isPast || isBooked || missingConsecutiveSlot;
         const isSel = selectedTimeSlot === slot;
+        const isSecondOfSelected = selectedSecondSlot === slot;
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1728,15 +1785,17 @@
               ? 'bg-zinc-950/60 border-zinc-800/60 text-zinc-600 cursor-not-allowed opacity-45'
               : isBooked
                 ? 'bg-zinc-950/80 border-rose-900/30 text-zinc-600 cursor-not-allowed opacity-60'
-                : isSel
-                  ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-md shadow-amber-500/10'
-                  : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-amber-400/50 hover:text-white'
+                : missingConsecutiveSlot
+                  ? 'bg-zinc-950/70 border-zinc-800/80 text-zinc-500 cursor-not-allowed opacity-55'
+                  : (isSel || isSecondOfSelected)
+                    ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-md shadow-amber-500/10'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-amber-400/50 hover:text-white'
         }`;
 
         btn.innerHTML = `
           <span class="${isPast && !isMyBookedSlot ? 'line-through' : ''}">${slot}</span>
-          <span class="text-[9px] ${isMyBookedSlot ? 'text-amber-400 font-black' : isPast ? 'text-zinc-500' : isBooked ? 'text-rose-500' : isSel ? 'text-amber-400 font-black' : 'text-emerald-400'} font-semibold flex items-center gap-1">
-            ${isMyBookedSlot ? '<i class="fa-solid fa-star text-[8px]"></i> Tu Cita' : isPast ? '<i class="fa-regular fa-clock text-[8px]"></i> Pasado' : isBooked ? '<i class="fa-solid fa-lock text-[8px]"></i> Ocupado' : '<i class="fa-solid fa-circle text-[6px]"></i> Disponible'}
+          <span class="text-[9px] ${isMyBookedSlot ? 'text-amber-400 font-black' : isPast ? 'text-zinc-500' : isBooked ? 'text-rose-500' : missingConsecutiveSlot ? 'text-amber-500/80' : (isSel || isSecondOfSelected) ? 'text-amber-400 font-black' : 'text-emerald-400'} font-semibold flex items-center gap-1">
+            ${isMyBookedSlot ? '<i class="fa-solid fa-star text-[8px]"></i> Tu Cita' : isPast ? '<i class="fa-regular fa-clock text-[8px]"></i> Pasado' : isBooked ? '<i class="fa-solid fa-lock text-[8px]"></i> Ocupado' : missingConsecutiveSlot ? '<i class="fa-solid fa-hourglass-half text-[8px]"></i> Req. 2h' : isSecondOfSelected ? '<i class="fa-solid fa-link text-[8px]"></i> 2da hora' : '<i class="fa-solid fa-circle text-[6px]"></i> Disponible'}
           </span>
         `;
         container.appendChild(btn);
@@ -1759,18 +1818,26 @@
       }
 
       const isDayPaused = selectedDate && pausedDays.includes(selectedDate.raw);
+      const needsTwoSlots = getRequiredSlotsCount() === 2;
+      const secondSlot = (selectedDate && selectedTimeSlot && needsTwoSlots)
+        ? getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot)
+        : null;
 
       if (isDayPaused) {
         timeSummary.innerText = `Cita: ${selectedDate.label} (Local Cerrado)`;
       } else if (selectedDate && selectedTimeSlot) {
-        timeSummary.innerText = `Cita: ${selectedDate.label} a las ${selectedTimeSlot}`;
+        timeSummary.innerText = secondSlot
+          ? `Cita: ${selectedDate.label} • ${selectedTimeSlot} y ${secondSlot} (2h)`
+          : `Cita: ${selectedDate.label} a las ${selectedTimeSlot}`;
       } else if (selectedDate) {
-        timeSummary.innerText = `Cita: ${selectedDate.label} - Selecciona hora`;
+        timeSummary.innerText = needsTwoSlots
+          ? `Cita: ${selectedDate.label} - Elige hora (ocupa 2h)`
+          : `Cita: ${selectedDate.label} - Selecciona hora`;
       } else {
         timeSummary.innerText = "Cita: Selecciona día y hora";
       }
 
-      btnConfirm.disabled = !(isInitialSyncDone && selectedServices.length > 0 && selectedDate && !isDayPaused && selectedTimeSlot);
+      btnConfirm.disabled = !(isInitialSyncDone && selectedServices.length > 0 && selectedDate && !isDayPaused && selectedTimeSlot && (!needsTwoSlots || secondSlot));
     }
 
     async function confirmAppointment() {
@@ -1797,8 +1864,29 @@
       const phone = document.getElementById('clientPhone').value.trim();
 
       if (!name || !phone) {
-        showModal("Por favor ingresa tu Nombre completo y Teléfono de contacto para agendar tu cita.");
+        showModal("Por favor ingresa tu Nombre y Apellido y tu Teléfono de contacto para agendar tu cita.");
         return;
+      }
+
+      const nameWords = name.split(/\s+/).filter(w => w.length >= 2);
+      if (nameWords.length < 2) {
+        showModal("⚠️ Por favor ingresa tu Nombre y Apellido completos (ejemplo: Juan Pérez) para poder agendar tu cita.");
+        document.getElementById('clientName').focus();
+        return;
+      }
+
+      const needsTwoSlots = getRequiredSlotsCount() === 2;
+      const secondarySlotToBook = needsTwoSlots ? getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot) : null;
+
+      if (needsTwoSlots) {
+        const bookedSlots = getBookedSlotNames(selectedDate.raw);
+        if (!secondarySlotToBook || bookedSlots.includes(secondarySlotToBook)) {
+          showModal("⚠️ El paquete que elegiste dura más de 1 hora y requiere 2 horarios consecutivos libres. Por favor selecciona otro horario disponible.");
+          selectedTimeSlot = null;
+          renderTimeSlots();
+          updateSummaryUI();
+          return;
+        }
       }
 
       await ensureAutoNotificationPermission();
@@ -1820,6 +1908,7 @@
           body: JSON.stringify({
             dateRaw: dateToBook.raw,
             timeSlot: slotToBook,
+            secondarySlot: secondarySlotToBook,
             clientName: name,
             clientPhone: phone,
             servicesList: servicesNames,
@@ -1843,6 +1932,9 @@
       } catch (e) {
         if (socket && socket.connected) {
           socket.emit('newBooking', { dateRaw: dateToBook.raw, timeSlot: slotToBook, clientName: name });
+          if (secondarySlotToBook) {
+            socket.emit('newBooking', { dateRaw: dateToBook.raw, timeSlot: secondarySlotToBook, clientName: name });
+          }
         }
       } finally {
         pendingSyncActions.delete(actionKey);
@@ -1850,6 +1942,9 @@
 
       const attemptNum = incrementBookingAttempts();
       addBookingToMemory(dateToBook.raw, slotToBook, false);
+      if (secondarySlotToBook) {
+        addBookingToMemory(dateToBook.raw, secondarySlotToBook, false);
+      }
 
       const servicesText = selectedServices.map(s => `• ${s.name} ($${s.price})`).join('\n');
       const total = selectedServices.reduce((sum, item) => sum + item.price, 0);
@@ -1860,6 +1955,7 @@
         dateRaw: dateToBook.raw,
         dateLabel: dateToBook.label,
         timeSlot: slotToBook,
+        secondarySlot: secondarySlotToBook,
         clientName: name,
         clientPhone: phone,
         servicesList: servicesNames,
@@ -1877,7 +1973,7 @@
       msg += `👤 *Cliente:* ${name}\n`;
       msg += `📞 *Teléfono:* ${phone}\n`;
       msg += `📅 *Día:* ${dateToBook.label}\n`;
-      msg += `⏰ *Hora:* ${slotToBook}\n`;
+      msg += `⏰ *Hora:* ${secondarySlotToBook ? `${slotToBook} y ${secondarySlotToBook} (Duración 1h 30m - 2 bloques)` : slotToBook}\n`;
       msg += `💳 *Método de Pago:* ${selectedPaymentMethod}\n`;
       msg += `🎟️ *Intento usado:* ${attemptNum} de ${MAX_BOOKING_CHANCES} (se renuevan cada 4h)\n\n`;
       msg += `✂️ *Servicios Solicitados:*\n${servicesText}\n\n`;
@@ -2243,6 +2339,7 @@
       const type = document.getElementById('newItemType').value;
       const name = document.getElementById('newItemName').value.trim();
       const price = parseFloat(document.getElementById('newItemPrice').value);
+      const durationSlots = parseInt(document.getElementById('newItemDuration').value, 10) || 1;
       const desc = document.getElementById('newItemDesc').value.trim() || 'Servicio especial The Black Lion';
       const tag = document.getElementById('newItemTag').value.trim();
 
@@ -2257,6 +2354,7 @@
           id: newId,
           name: name,
           price: price,
+          slotsNeeded: durationSlots,
           icon: 'fa-star',
           desc: desc
         });
@@ -2265,6 +2363,7 @@
           id: newId,
           name: name,
           price: price,
+          slotsNeeded: durationSlots,
           desc: desc,
           tag: tag || 'Promo'
         });
@@ -2272,6 +2371,7 @@
 
       document.getElementById('newItemName').value = '';
       document.getElementById('newItemPrice').value = '';
+      document.getElementById('newItemDuration').value = '1';
       document.getElementById('newItemDesc').value = '';
       document.getElementById('newItemTag').value = '';
 
