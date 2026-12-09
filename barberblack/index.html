@@ -441,10 +441,13 @@
         <div id="adminWaCustomField" class="hidden">
           <input type="url" id="adminWaWebhookUrl" placeholder="URL Webhook (recibe { phone, message })" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
         </div>
-        <button type="button" onclick="adminTestWhatsApp()" class="w-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold py-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all">
-          <i class="fa-solid fa-paper-plane"></i>
-          <span>Enviar WhatsApp de Prueba al Dueño</span>
-        </button>
+        <div class="pt-1 border-t border-zinc-800/80 space-y-2">
+          <input type="tel" id="adminWaTestPhone" placeholder="Número de prueba (10 dígitos, distinto al dueño)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          <button type="button" id="btnTestWa" onclick="adminTestWhatsApp()" class="w-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold py-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span>Guardar y Enviar WhatsApp de Prueba</span>
+          </button>
+        </div>
       </div>
 
       <!-- SECCIÓN PARA PAUSAR / CERRAR DÍAS QUE NO SE TRABAJA -->
@@ -2188,20 +2191,39 @@
         token: document.getElementById('adminWaToken').value.trim(),
         webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
       };
+      const testPhoneInput = document.getElementById('adminWaTestPhone').value.trim();
+      const btn = document.getElementById('btnTestWa');
+
+      if (!testPhoneInput || testPhoneInput.replace(/\D/g, '').length < 10) {
+        showModal("⚠️ Escribe un número de WhatsApp de 10 dígitos para recibir el mensaje de prueba (debe ser un número distinto al celular del dueño vinculado en UltraMsg).");
+        return;
+      }
+
+      whatsappConfig = { ...whatsappConfig, ...cfg };
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Enviando prueba...</span>`;
+      }
+
       try {
         const res = await fetch('/api/admin/test-whatsapp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ whatsappConfig: cfg, testPhone: BARBER_PHONE })
+          body: JSON.stringify({ whatsappConfig: cfg, testPhone: testPhoneInput })
         });
         const data = await res.json();
         if (res.ok && data.success) {
-          showModal("✅ ¡Mensaje de prueba enviado con éxito a tu WhatsApp!");
+          showModal("✅ ¡Mensaje de prueba enviado con éxito al " + testPhoneInput + " y credenciales guardadas!");
         } else {
-          showModal("⚠️ No se pudo enviar el mensaje de prueba: " + (data.error || "Revisa tu Instance ID y Token."));
+          showModal("⚠️ UltraMsg respondió: " + (data.error || "Revisa que tu instancia diga 'Authenticated' en ultramsg.com."));
         }
       } catch (e) {
         showModal("⚠️ Error de conexión al probar WhatsApp automático.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i><span>Guardar y Enviar WhatsApp de Prueba</span>`;
+        }
       }
     }
 

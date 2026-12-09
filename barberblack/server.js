@@ -70,6 +70,13 @@ function formatMexicoPhoneForWhatsApp(rawPhone) {
   return digits;
 }
 
+function normalizeUltraMsgInstanceId(rawId) {
+  const clean = String(rawId || '').trim().replace(/^#/, '');
+  if (!clean) return '';
+  if (/^\d+$/.test(clean)) return 'instance' + clean;
+  return clean;
+}
+
 function httpGenericRequest(urlStr, method, headers = {}, bodyStr = null) {
   return new Promise((resolve, reject) => {
     try {
@@ -125,9 +132,12 @@ async function sendAutomaticWhatsAppMessage(clientPhone, messageText, customCfg 
       return { ok: res.statusCode >= 200 && res.statusCode < 300, error: res.body };
     }
 
-    if (cfg.instanceId && cfg.token) {
-      const url = `https://api.ultramsg.com/${encodeURIComponent(cfg.instanceId)}/messages/chat`;
-      const payload = `token=${encodeURIComponent(cfg.token)}&to=${encodeURIComponent(formattedPhone)}&body=${encodeURIComponent(messageText)}`;
+    const cleanInstanceId = normalizeUltraMsgInstanceId(cfg.instanceId);
+    const cleanToken = String(cfg.token || '').trim();
+
+    if (cleanInstanceId && cleanToken) {
+      const url = `https://api.ultramsg.com/${encodeURIComponent(cleanInstanceId)}/messages/chat`;
+      const payload = `token=${encodeURIComponent(cleanToken)}&to=${encodeURIComponent(formattedPhone)}&body=${encodeURIComponent(messageText)}`;
       const res = await httpGenericRequest(
         url,
         'POST',
@@ -136,8 +146,8 @@ async function sendAutomaticWhatsAppMessage(clientPhone, messageText, customCfg 
       );
       let parsed = {};
       try { parsed = JSON.parse(res.body); } catch (e) {}
-      const sent = res.statusCode >= 200 && res.statusCode < 300 && !parsed.error;
-      return { ok: sent, error: parsed.error || res.body };
+      const sent = res.statusCode >= 200 && res.statusCode < 300 && (parsed.sent === 'true' || parsed.sent === true || parsed.id) && !parsed.error;
+      return { ok: sent, error: parsed.error || parsed.message || res.body };
     }
 
     return { ok: false, error: 'Falta configurar Instance ID y Token en Panel Admin.' };
@@ -198,7 +208,6 @@ async function sweepUnconfirmedExpiredBookings() {
       const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
       const oneHourBeforeMs = apptMs - 60 * 60 * 1000;
 
-      // 1) Enviar Web Push nativo en Android (1 hora antes)
       if (
         typeof item === 'object' &&
         !isContinuation &&
@@ -220,7 +229,6 @@ async function sweepUnconfirmedExpiredBookings() {
         });
       }
 
-      // 2) Enviar mensaje automatico de WhatsApp (Android e iOS/iPhone - 1 hora antes)
       if (
         typeof item === 'object' &&
         !isContinuation &&
@@ -391,11 +399,26 @@ app.get('/api/vapid-public-key', async (req, res) => {
 });
 
 app.post('/api/admin/test-whatsapp', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
   const { whatsappConfig: tempCfg, testPhone } = req.body || {};
+  if (tempCfg && typeof tempCfg === 'object') {
+    whatsappConfig = {
+      ...whatsappConfig,
+      ...tempCfg,
+      instanceId: normalizeUltraMsgInstanceId(tempCfg.instanceId)
+    };
+    await saveToCloud();
+  }
+  const targetPhone = String(testPhone || '').replace(/\D/g, '');
+  if (targetPhone.length < 10) {
+    return res.status(400).json({ success: false, error: 'Escribe un número de WhatsApp de 10 dígitos para recibir la prueba (distinto al celular vinculado).' });
+  }
   const result = await sendAutomaticWhatsAppMessage(
-    testPhone || "5620956435",
+    targetPhone,
     "🦁 *Prueba exitosa* - El sistema de recordatorios automáticos por WhatsApp de *The Black Lion Barber Shop* está conectado correctamente.",
-    tempCfg || whatsappConfig
+    whatsappConfig
   );
   if (result.ok) {
     return res.json({ success: true });
@@ -690,7 +713,11 @@ app.post('/api/admin/save', async (req, res) => {
     io.emit('dailyTimeSlotsUpdated', dailyTimeSlots);
   }
   if (newWaConfig && typeof newWaConfig === 'object') {
-    whatsappConfig = { ...whatsappConfig, ...newWaConfig };
+    whatsappConfig = {
+      ...whatsappConfig,
+      ...newWaConfig,
+      instanceId: normalizeUltraMsgInstanceId(newWaConfig.instanceId)
+    };
   }
 
   await saveToCloud();
