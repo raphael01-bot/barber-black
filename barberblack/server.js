@@ -17,6 +17,7 @@ const PORT = process.env.PORT || 3000;
 
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
+const SITE_PUBLIC_URL = process.env.SITE_URL || "https://black-lion-barber.onrender.com";
 
 const CHANCES_RESET_MS = 4 * 60 * 60 * 1000;
 
@@ -28,6 +29,12 @@ let customTimeSlots = null;
 let dailyTimeSlots = {};
 let phoneAttempts = {};
 let vapidKeys = null;
+let whatsappConfig = {
+  provider: process.env.WA_PROVIDER || "ultramsg",
+  instanceId: process.env.ULTRAMSG_INSTANCE_ID || "",
+  token: process.env.ULTRAMSG_TOKEN || "",
+  webhookUrl: process.env.WA_WEBHOOK_URL || ""
+};
 let isLoaded = false;
 
 function ensureVapidConfigured() {
@@ -50,6 +57,92 @@ async function sendWebPushNotification(subscription, payloadObj) {
   } catch (err) {
     console.error('Error enviando Web Push:', err.statusCode || err.message);
     return false;
+  }
+}
+
+function formatMexicoPhoneForWhatsApp(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return '521' + digits;
+  if (digits.length === 12 && digits.startsWith('52') && !digits.startsWith('521')) {
+    return '521' + digits.slice(2);
+  }
+  return digits;
+}
+
+function httpGenericRequest(urlStr, method, headers = {}, bodyStr = null) {
+  return new Promise((resolve, reject) => {
+    try {
+      const parsed = new URL(urlStr);
+      const client = parsed.protocol === 'https:' ? https : http;
+      const finalHeaders = { ...headers };
+      if (bodyStr) {
+        finalHeaders['Content-Length'] = Buffer.byteLength(bodyStr);
+      }
+      const req = client.request({
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: parsed.pathname + parsed.search,
+        method: method,
+        headers: finalHeaders
+      }, (res) => {
+        let raw = '';
+        res.on('data', chunk => { raw += chunk; });
+        res.on('end', () => {
+          resolve({ statusCode: res.statusCode, body: raw });
+        });
+      });
+      req.on('error', reject);
+      if (bodyStr) req.write(bodyStr);
+      req.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+async function sendAutomaticWhatsAppMessage(clientPhone, messageText, customCfg = null) {
+  const cfg = customCfg || whatsappConfig;
+  const formattedPhone = formatMexicoPhoneForWhatsApp(clientPhone);
+  if (!formattedPhone || !cfg) {
+    return { ok: false, error: 'Telefono o configuracion de WhatsApp incompleta.' };
+  }
+
+  try {
+    if (cfg.provider === 'custom' && cfg.webhookUrl) {
+      const res = await httpGenericRequest(
+        cfg.webhookUrl,
+        'POST',
+        { 'Content-Type': 'application/json' },
+        JSON.stringify({ phone: formattedPhone, message: messageText })
+      );
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, error: res.body };
+    }
+
+    if (cfg.provider === 'callmebot' && cfg.token) {
+      const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(formattedPhone)}&text=${encodeURIComponent(messageText)}&apikey=${encodeURIComponent(cfg.token)}`;
+      const res = await httpGenericRequest(url, 'GET');
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, error: res.body };
+    }
+
+    if (cfg.instanceId && cfg.token) {
+      const url = `https://api.ultramsg.com/${encodeURIComponent(cfg.instanceId)}/messages/chat`;
+      const payload = `token=${encodeURIComponent(cfg.token)}&to=${encodeURIComponent(formattedPhone)}&body=${encodeURIComponent(messageText)}`;
+      const res = await httpGenericRequest(
+        url,
+        'POST',
+        { 'Content-Type': 'application/x-www-form-urlencoded' },
+        payload
+      );
+      let parsed = {};
+      try { parsed = JSON.parse(res.body); } catch (e) {}
+      const sent = res.statusCode >= 200 && res.statusCode < 300 && !parsed.error;
+      return { ok: sent, error: parsed.error || res.body };
+    }
+
+    return { ok: false, error: 'Falta configurar Instance ID y Token en Panel Admin.' };
+  } catch (err) {
+    return { ok: false, error: err.message };
   }
 }
 
@@ -105,7 +198,7 @@ async function sweepUnconfirmedExpiredBookings() {
       const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
       const oneHourBeforeMs = apptMs - 60 * 60 * 1000;
 
-      // Enviar Web Push real en segundo plano exactamente al entrar en la ventana de 1 hora antes
+      // 1) Enviar Web Push nativo en Android (1 hora antes)
       if (
         typeof item === 'object' &&
         !isContinuation &&
@@ -123,7 +216,37 @@ async function sweepUnconfirmedExpiredBookings() {
           body: `Tu cita es en 1 hora (${slot}). Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`,
           url: '/'
         }).then(ok => {
-          if (ok) console.log(`📲 Notificacion Push enviada a ${item.clientName} (${dateRaw} ${slot})`);
+          if (ok) console.log(`Notificacion Push enviada a ${item.clientName} (${dateRaw} ${slot})`);
+        });
+      }
+
+      // 2) Enviar mensaje automatico de WhatsApp (Android e iOS/iPhone - 1 hora antes)
+      if (
+        typeof item === 'object' &&
+        !isContinuation &&
+        !confirmed &&
+        !isLastMinute &&
+        !item.whatsappReminderSent &&
+        item.clientPhone &&
+        nowMs >= oneHourBeforeMs &&
+        nowMs < apptMs
+      ) {
+        item.whatsappReminderSent = true;
+        changed = true;
+
+        const waReminderText =
+          `🦁 *RECORDATORIO DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
+          `Hola *${item.clientName || 'Cliente'}*, tu cita de hoy es en *1 hora* (*${slot}*).\n\n` +
+          `⚠️ *Importante:* Ingresa ahora al sitio y presiona *"Confirmar Asistencia"* antes de que pasen 15 minutos o el lugar se liberará automáticamente:\n` +
+          `👉 ${SITE_PUBLIC_URL}\n\n` +
+          `¡Te esperamos en The Black Lion! 💈`;
+
+        sendAutomaticWhatsAppMessage(item.clientPhone, waReminderText).then(res => {
+          if (res.ok) {
+            console.log(`WhatsApp automatico 1h antes enviado a ${item.clientName} (${item.clientPhone})`);
+          } else {
+            console.warn(`No se pudo enviar WhatsApp automatico a ${item.clientPhone}:`, res.error);
+          }
         });
       }
 
@@ -195,6 +318,9 @@ async function loadFromCloud() {
       dailyTimeSlots = (data.record.dailyTimeSlots && typeof data.record.dailyTimeSlots === 'object') ? data.record.dailyTimeSlots : {};
       phoneAttempts = data.record.phoneAttempts || {};
       vapidKeys = data.record.vapidKeys || null;
+      if (data.record.whatsappConfig && typeof data.record.whatsappConfig === 'object') {
+        whatsappConfig = { ...whatsappConfig, ...data.record.whatsappConfig };
+      }
       cleanupExpiredPhoneAttempts();
       console.log("Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "dias con citas");
     } else {
@@ -222,7 +348,8 @@ async function saveToCloud() {
       timeSlots: customTimeSlots,
       dailyTimeSlots: dailyTimeSlots,
       phoneAttempts: phoneAttempts,
-      vapidKeys: vapidKeys
+      vapidKeys: vapidKeys,
+      whatsappConfig: whatsappConfig
     });
     if (res && res.record) {
       console.log("Cambios respaldados en JSONBin con exito");
@@ -261,6 +388,19 @@ app.get('/api/vapid-public-key', async (req, res) => {
   }
   ensureVapidConfigured();
   res.json({ publicKey: vapidKeys.publicKey });
+});
+
+app.post('/api/admin/test-whatsapp', async (req, res) => {
+  const { whatsappConfig: tempCfg, testPhone } = req.body || {};
+  const result = await sendAutomaticWhatsAppMessage(
+    testPhone || "5620956435",
+    "🦁 *Prueba exitosa* - El sistema de recordatorios automáticos por WhatsApp de *The Black Lion Barber Shop* está conectado correctamente.",
+    tempCfg || whatsappConfig
+  );
+  if (result.ok) {
+    return res.json({ success: true });
+  }
+  return res.status(400).json({ success: false, error: result.error });
 });
 
 app.post('/api/push-subscribe', async (req, res) => {
@@ -310,7 +450,8 @@ app.get('/api/state', async (req, res) => {
     pausedDays,
     bankInfo,
     timeSlots: customTimeSlots,
-    dailyTimeSlots
+    dailyTimeSlots,
+    whatsappConfig
   });
 });
 
@@ -435,6 +576,7 @@ app.post('/api/book', async (req, res) => {
     isLastMinute: isLastMinute,
     pushSubscription: pushSubscription || null,
     pushSent: false,
+    whatsappReminderSent: false,
     createdAt: now
   });
 
@@ -525,7 +667,7 @@ app.post('/api/admin/save', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots, dailyTimeSlots: newDailySlots } = req.body || {};
+  const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots, dailyTimeSlots: newDailySlots, whatsappConfig: newWaConfig } = req.body || {};
 
   if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
     customCatalog = catalog;
@@ -546,6 +688,9 @@ app.post('/api/admin/save', async (req, res) => {
   if (newDailySlots && typeof newDailySlots === 'object') {
     dailyTimeSlots = newDailySlots;
     io.emit('dailyTimeSlotsUpdated', dailyTimeSlots);
+  }
+  if (newWaConfig && typeof newWaConfig === 'object') {
+    whatsappConfig = { ...whatsappConfig, ...newWaConfig };
   }
 
   await saveToCloud();

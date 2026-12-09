@@ -130,8 +130,8 @@
       <!-- ESTADO DEL RECORDATORIO 1 HORA ANTES -->
       <div id="reminderInfoBar" class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-[11px] text-amber-300 min-w-0 flex-1">
-          <i class="fa-solid fa-bell text-amber-400 animate-pulse flex-shrink-0"></i>
-          <span id="reminderStatusText" class="leading-tight">Aviso automático activado 1h antes</span>
+          <i class="fa-brands fa-whatsapp text-emerald-400 text-sm flex-shrink-0"></i>
+          <span id="reminderStatusText" class="leading-tight">Aviso automático por WhatsApp 1h antes</span>
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0 ml-auto">
           <button type="button" onclick="downloadCalendarReminder()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-all active:scale-95">
@@ -141,12 +141,12 @@
       </div>
 
       <!-- AVISO INTELIGENTE PARA USUARIOS DE IPHONE (SAFARI) -->
-      <div id="iosSafariHintBar" class="hidden bg-zinc-950 border border-amber-500/30 rounded-xl p-2.5 text-[11px] text-zinc-300 space-y-1">
-        <p class="font-bold text-amber-400 flex items-center gap-1.5">
-          <i class="fa-brands fa-apple text-sm"></i> Alarma en iPhone lista
+      <div id="iosSafariHintBar" class="hidden bg-zinc-950 border border-emerald-500/30 rounded-xl p-2.5 text-[11px] text-zinc-300 space-y-1">
+        <p class="font-bold text-emerald-400 flex items-center gap-1.5">
+          <i class="fa-brands fa-whatsapp text-sm"></i> Recordatorio por WhatsApp en iPhone activo
         </p>
         <p class="text-[10px] text-zinc-400 leading-snug">
-          Guarda el recordatorio en tu <strong>Calendario de Apple</strong> o toca <span class="text-white font-semibold">Compartir → Agregar a pantalla de inicio</span> para recibir alertas directas en iOS.
+          Te enviaremos un mensaje automático a tu <strong>WhatsApp</strong> 1 hora antes de tu cita para confirmar asistencia. También puedes guardarla en tu Calendario.
         </p>
       </div>
 
@@ -253,10 +253,10 @@
       <div class="space-y-2 pt-2 border-t border-zinc-800">
         <label class="text-xs font-bold text-zinc-300 block">4. Tus Datos para Confirmar:</label>
         <input type="text" id="clientName" placeholder="Nombre y Apellido (ej. Carlos Méndez)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
-        <input type="tel" id="clientPhone" placeholder="Teléfono de contacto (10 dígitos)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
+        <input type="tel" id="clientPhone" placeholder="WhatsApp de contacto (10 dígitos)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
         <p class="text-[10px] text-zinc-400 flex items-center gap-1.5 pt-1">
-          <i class="fa-solid fa-bell text-amber-400"></i>
-          <span>1 hora antes te llegará una notificación; tendrás 15 min para confirmar o se liberará tu lugar.</span>
+          <i class="fa-brands fa-whatsapp text-emerald-400"></i>
+          <span>1 hora antes recibirás aviso por WhatsApp (y notificación en Android); tendrás 15 min para confirmar o se liberará tu lugar.</span>
         </p>
       </div>
     </section>
@@ -355,13 +355,13 @@
       <div class="space-y-2">
         <h3 class="font-cinzel text-lg font-bold text-amber-400">¡Cita Apartada!</h3>
         <p id="bookingNoticeMainText" class="text-xs text-zinc-200 leading-relaxed">
-          ⚠️ <strong class="text-amber-300">Importante:</strong> Debes ingresar a este sitio web <strong class="text-white underline">1 hora antes</strong> de tu cita (<span id="noticeSlotTime" class="text-amber-400 font-bold"></span>) para presionar el botón de <strong class="text-emerald-400">Confirmar Asistencia</strong>.
+          ⚠️ <strong class="text-amber-300">Importante:</strong> Recibirás un mensaje automático por <strong class="text-emerald-400">WhatsApp 1 hora antes</strong> de tu cita (<span id="noticeSlotTime" class="text-amber-400 font-bold"></span>) para ingresar y presionar <strong class="text-emerald-400">Confirmar Asistencia</strong>.
         </p>
         <p id="bookingNoticeSubText" class="text-[11px] text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 leading-snug">
           Si no confirmas en esa ventana de 15 minutos, <strong>tu cita quedará cancelada</strong> y el horario se liberará automáticamente para otro cliente.
         </p>
-        <p id="iosCalendarAutoNotice" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2 leading-snug">
-          <i class="fa-brands fa-apple"></i> <strong>iPhone detectado:</strong> Agrega el recordatorio a tu Calendario de Apple para que suene tu alarma 1 hora antes.
+        <p id="iosCalendarAutoNotice" class="hidden text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-2 leading-snug">
+          <i class="fa-brands fa-whatsapp"></i> <strong>iPhone detectado:</strong> Te avisaremos directo por WhatsApp 1 hora antes y también puedes agregar la alarma a tu Calendario Apple.
         </p>
       </div>
       <div class="space-y-2">
@@ -413,6 +413,37 @@
         </div>
         <button type="button" onclick="closeAdminDashboard()" class="w-9 h-9 flex-shrink-0 rounded-full bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center active:scale-95">
           <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- SECCIÓN PARA WHATSAPP AUTOMÁTICO (ANDROID E IPHONE) -->
+      <div class="bg-zinc-950 p-3 sm:p-3.5 rounded-2xl border border-emerald-500/30 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp Automático (1h antes)
+          </h4>
+          <span class="text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+            iOS + Android
+          </span>
+        </div>
+        <p class="text-[11px] text-zinc-400 leading-tight">
+          Conecta tu cuenta de <strong>UltraMsg</strong> o <strong>CallMeBot</strong> para que el servidor envíe WhatsApp automático a iPhone y Android 1 hora antes de cada cita.
+        </p>
+        <select id="adminWaProvider" onchange="toggleAdminWaFields()" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          <option value="ultramsg">Proveedor: UltraMsg API (Recomendado)</option>
+          <option value="callmebot">Proveedor: CallMeBot API</option>
+          <option value="custom">Webhook Personalizado (POST JSON)</option>
+        </select>
+        <div id="adminWaUltraFields" class="space-y-2">
+          <input type="text" id="adminWaInstanceId" placeholder="UltraMsg Instance ID (ej. instance12345)" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          <input type="text" id="adminWaToken" placeholder="Token / API Key" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-emerald-300 font-mono focus:outline-none focus:border-emerald-400">
+        </div>
+        <div id="adminWaCustomField" class="hidden">
+          <input type="url" id="adminWaWebhookUrl" placeholder="URL Webhook (recibe { phone, message })" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <button type="button" onclick="adminTestWhatsApp()" class="w-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold py-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Enviar WhatsApp de Prueba al Dueño</span>
         </button>
       </div>
 
@@ -581,6 +612,12 @@
       holderName: "The Black Lion Barber Shop",
       accountNumber: ""
     };
+    let whatsappConfig = {
+      provider: "ultramsg",
+      instanceId: "",
+      token: "",
+      webhookUrl: ""
+    };
     let myActiveBooking = null;
     let pendingWhatsAppUrl = null;
     let reminderIntervalId = null;
@@ -589,7 +626,6 @@
     let swRegistration = null;
     let pendingSyncActions = new Set();
 
-    // Almacenamiento híbrido (localStorage + Cookie de 7 días) para que iOS/Safari nunca pierda la cita activa
     function persistMyActiveBooking(bookingObj) {
       if (!bookingObj) {
         try { localStorage.removeItem('black_lion_my_booking'); } catch (e) {}
@@ -808,6 +844,9 @@
             bankInfo = { ...bankInfo, ...data.bankInfo };
             saveBankInfoLocal();
             renderBankDetailsUI();
+          }
+          if (data.whatsappConfig && typeof data.whatsappConfig === 'object') {
+            whatsappConfig = { ...whatsappConfig, ...data.whatsappConfig };
           }
         }
 
@@ -1309,7 +1348,7 @@
         if (confirmBox) confirmBox.classList.add('hidden');
         if (reminderBar) reminderBar.classList.remove('hidden');
         const alertHourStr = windowStart.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-        if (statusEl) statusEl.innerText = `Aviso automático a las ${alertHourStr} (1h antes)`;
+        if (statusEl) statusEl.innerText = `WhatsApp automático a las ${alertHourStr} (1h antes)`;
         return;
       }
 
@@ -1665,7 +1704,6 @@
       } else {
         selectedServices.push(item);
       }
-      // Recalcular si requiere 1 o 2 horarios según los servicios actuales seleccionados
       const needsTwo = getRequiredSlotsCount() === 2;
       if (selectedDate && selectedTimeSlot && needsTwo) {
         const nextSlot = getConsecutiveNextSlot(selectedDate.raw, selectedTimeSlot);
@@ -1911,7 +1949,7 @@
       const phone = document.getElementById('clientPhone').value.trim();
 
       if (!name || !phone) {
-        showModal("Por favor ingresa tu Nombre y Apellido y tu Teléfono de contacto para agendar tu cita.");
+        showModal("Por favor ingresa tu Nombre y Apellido y tu WhatsApp de contacto para agendar tu cita.");
         return;
       }
 
@@ -2030,7 +2068,7 @@
       msg += `📍 *Ubicación:* Av. Océano de las Tempestades Mz. 44 Lt. 5\n\n`;
       msg += lastMinuteBooking
         ? `Confirmo que es una cita próxima, seré puntual y validé mi asistencia en menos de 10 minutos. ¡Gracias!`
-        : `Confirmo que recibiré mi recordatorio 1 hora antes para validar asistencia. ¡Gracias!`;
+        : `Confirmo que recibiré mi recordatorio por WhatsApp 1 hora antes para validar asistencia. ¡Gracias!`;
 
       const waUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(msg)}`;
       
@@ -2047,7 +2085,7 @@
           noticeMainEl.innerHTML = `⚡ <strong class="text-amber-300">Cita Próxima (${dateToBook.label} - ${slotToBook}):</strong> Tu cita es en menos de 1 hora. Por favor <strong class="text-white underline">sé muy puntual</strong> y presiona <strong class="text-emerald-400">Confirmar Asistencia</strong> en menos de <strong>10 minutos</strong>.`;
           noticeSubEl.innerHTML = `Si no confirmas tu asistencia en los próximos <strong>10 minutos</strong>, la cita se cancelará y el lugar volverá a quedar libre.`;
         } else {
-          noticeMainEl.innerHTML = `⚠️ <strong class="text-amber-300">Importante:</strong> Debes ingresar a este sitio web <strong class="text-white underline">1 hora antes</strong> de tu cita (<span class="text-amber-400 font-bold">${dateToBook.label} - ${slotToBook}</span>) para presionar el botón de <strong class="text-emerald-400">Confirmar Asistencia</strong>.`;
+          noticeMainEl.innerHTML = `⚠️ <strong class="text-amber-300">Importante:</strong> Recibirás un mensaje automático por <strong class="text-emerald-400">WhatsApp 1 hora antes</strong> de tu cita (<span class="text-amber-400 font-bold">${dateToBook.label} - ${slotToBook}</span>) para ingresar y presionar <strong class="text-emerald-400">Confirmar Asistencia</strong>.`;
           noticeSubEl.innerHTML = `Si no confirmas en esa ventana de 15 minutos, <strong>tu cita quedará cancelada</strong> y el horario se liberará automáticamente para otro cliente.`;
         }
       }
@@ -2099,11 +2137,33 @@
       }
     }
 
+    function toggleAdminWaFields() {
+      const provider = document.getElementById('adminWaProvider').value;
+      const ultraFields = document.getElementById('adminWaUltraFields');
+      const customField = document.getElementById('adminWaCustomField');
+      if (provider === 'custom') {
+        ultraFields.classList.add('hidden');
+        customField.classList.remove('hidden');
+      } else {
+        ultraFields.classList.remove('hidden');
+        customField.classList.add('hidden');
+        document.getElementById('adminWaInstanceId').placeholder = provider === 'callmebot'
+          ? 'CallMeBot (opcional)'
+          : 'UltraMsg Instance ID (ej. instance12345)';
+      }
+    }
+
     function openAdminDashboard() {
       isAdminPanelOpen = true;
       if (!adminSelectedScheduleDay && daysList.length > 0) {
         adminSelectedScheduleDay = selectedDate ? selectedDate.raw : daysList[0].raw;
       }
+      document.getElementById('adminWaProvider').value = whatsappConfig.provider || 'ultramsg';
+      document.getElementById('adminWaInstanceId').value = whatsappConfig.instanceId || '';
+      document.getElementById('adminWaToken').value = whatsappConfig.token || '';
+      document.getElementById('adminWaWebhookUrl').value = whatsappConfig.webhookUrl || '';
+      toggleAdminWaFields();
+
       renderAdminPausedDaysList();
       renderAdminScheduleDaysSelector();
       renderAdminCustomTimeSlotsList();
@@ -2119,6 +2179,30 @@
       isAdminPanelOpen = false;
       document.getElementById('adminDashboardModal').classList.add('hidden');
       fetchServerState();
+    }
+
+    async function adminTestWhatsApp() {
+      const cfg = {
+        provider: document.getElementById('adminWaProvider').value,
+        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
+        token: document.getElementById('adminWaToken').value.trim(),
+        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
+      };
+      try {
+        const res = await fetch('/api/admin/test-whatsapp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ whatsappConfig: cfg, testPhone: BARBER_PHONE })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showModal("✅ ¡Mensaje de prueba enviado con éxito a tu WhatsApp!");
+        } else {
+          showModal("⚠️ No se pudo enviar el mensaje de prueba: " + (data.error || "Revisa tu Instance ID y Token."));
+        }
+      } catch (e) {
+        showModal("⚠️ Error de conexión al probar WhatsApp automático.");
+      }
     }
 
     function format24To12Hour(time24) {
@@ -2491,6 +2575,13 @@
         accountNumber: updatedBankAccount || ""
       };
 
+      whatsappConfig = {
+        provider: document.getElementById('adminWaProvider').value,
+        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
+        token: document.getElementById('adminWaToken').value.trim(),
+        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
+      };
+
       saveCatalogLocal();
       saveTimeSlotsLocal();
       saveDailyTimeSlotsLocal();
@@ -2513,13 +2604,14 @@
             timeSlots: TIME_SLOTS,
             dailyTimeSlots: DAILY_TIME_SLOTS,
             pausedDays: pausedDays,
-            bankInfo: bankInfo
+            bankInfo: bankInfo,
+            whatsappConfig: whatsappConfig
           })
         });
       } catch(e) {}
 
       closeAdminDashboard();
-      showModal("✅ ¡Cambios guardados! Horarios por día, precios, días cerrados y datos bancarios actualizados para todos los clientes.");
+      showModal("✅ ¡Cambios guardados! WhatsApp automático, horarios, precios y datos actualizados.");
     }
   </script>
 </body>

@@ -1,5 +1,3 @@
-javascript
-// Service Worker oficial para notificaciones Web Push en segundo plano (Android e iOS PWA)
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
@@ -8,7 +6,6 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// Escucha mensajes directos cuando la pestaña está abierta
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SHOW_APPT_NOTIFICATION') {
     const { title, body, tag } = event.data;
@@ -25,7 +22,6 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Escucha eventos Web Push enviados desde el servidor aunque el navegador esté cerrado
 self.addEventListener('push', (event) => {
   let data = {
     title: '🦁 ¡Confirma tu cita! - The Black Lion',
@@ -54,7 +50,6 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// Al tocar la notificación abre o enfoca la ventana de la barbería
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/';
