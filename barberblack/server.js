@@ -407,6 +407,35 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/api/state', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  await sweepUnconfirmedExpiredBookings();
+  res.json({
+    bookings,
+    catalog: customCatalog,
+    pausedDays,
+    bankInfo,
+    timeSlots: customTimeSlots,
+    dailyTimeSlots
+  });
+});
+
+app.get('/api/admin/state', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  res.json({
+    whatsappConfig: {
+      provider: whatsappConfig.provider || 'ultramsg',
+      instanceId: whatsappConfig.instanceId || '',
+      token: whatsappConfig.token || '',
+      webhookUrl: whatsappConfig.webhookUrl || ''
+    }
+  });
+});
+
 app.get('/api/vapid-public-key', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
@@ -475,83 +504,16 @@ app.post('/api/push-subscribe', async (req, res) => {
   if (updated) {
     await saveToCloud();
   }
-  return res.json({ success: true, updated });
-});
-
-app.get('/api/state', async (req, res) => {
-  if (!isLoaded) {
-    await loadFromCloud();
-  }
-  await sweepUnconfirmedExpiredBookings();
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.json({
-    bookings,
-    catalog: customCatalog,
-    pausedDays,
-    bankInfo,
-    timeSlots: customTimeSlots,
-    dailyTimeSlots,
-    whatsappConfig
-  });
-});
-
-app.post('/api/find-booking', async (req, res) => {
-  if (!isLoaded) {
-    await loadFromCloud();
-  }
-  await sweepUnconfirmedExpiredBookings();
-
-  const cleanPhone = String((req.body && req.body.phone) || '').replace(/\D/g, '');
-  if (cleanPhone.length < 8) {
-    return res.status(400).json({ error: 'Ingresa un numero de telefono valido (minimo 8 digitos).' });
-  }
-
-  const nowMs = Date.now();
-  let foundBooking = null;
-
-  const sortedDates = Object.keys(bookings).sort();
-  for (const dateRaw of sortedDates) {
-    const list = bookings[dateRaw];
-    if (!Array.isArray(list)) continue;
-
-    for (const item of list) {
-      if (typeof item === 'object' && item.clientPhone && !item.isContinuation) {
-        const storedPhone = String(item.clientPhone).replace(/\D/g, '');
-        if (storedPhone && (storedPhone === cleanPhone || storedPhone.endsWith(cleanPhone.slice(-10)) || cleanPhone.endsWith(storedPhone.slice(-10)))) {
-          const apptMs = parseMexicoDateTimeMs(dateRaw, item.slot);
-          if (apptMs + 60 * 60 * 1000 >= nowMs) {
-            foundBooking = {
-              dateRaw,
-              timeSlot: item.slot,
-              secondarySlot: item.secondarySlot || null,
-              clientName: item.clientName || 'Cliente',
-              clientPhone: storedPhone,
-              servicesList: item.servicesList || 'Servicios reservados',
-              paymentMethod: item.paymentMethod || 'Efectivo',
-              confirmed: !!item.confirmed,
-              isLastMinute: !!item.isLastMinute,
-              bookedAt: item.createdAt || nowMs
-            };
-          }
-        }
-      }
-    }
-  }
-
-  if (!foundBooking) {
-    return res.status(404).json({ error: 'No encontramos ninguna cita activa proxima con ese numero de telefono.' });
-  }
-
-  return res.json({ success: true, booking: foundBooking });
+  return res.json({ success: true });
 });
 
 app.post('/api/book', async (req, res) => {
   if (!isLoaded) {
     await loadFromCloud();
   }
-  cleanupExpiredPhoneAttempts();
+  await sweepUnconfirmedExpiredBookings();
 
-  const { dateRaw, timeSlot, secondarySlot, clientName, clientPhone, servicesList, paymentMethod, pushSubscription } = req.body || {};
+  const { dateRaw, timeSlot, secondarySlot, clientName, clientPhone, servicesList, paymentMethod, pushSubscription, groupBookings } = req.body || {};
 
   if (!dateRaw || !timeSlot) {
     return res.status(400).json({ error: 'Datos de cita incompletos.' });
@@ -591,23 +553,53 @@ app.post('/api/book', async (req, res) => {
     bookings[dateRaw] = [];
   }
 
-  const alreadyBooked = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
-  if (alreadyBooked) {
-    return res.status(409).json({ error: 'Otro cliente acaba de reservar este horario.' });
-  }
+  const extras = Array.isArray(groupBookings) ? groupBookings : [];
+  const requestedSlots = new Set();
 
-  if (secondarySlot) {
-    const secondBooked = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === secondarySlot);
-    if (secondBooked) {
-      return res.status(409).json({
-        error: `Este paquete dura mas de 1 hora y requiere tambien el horario de las ${secondarySlot}, el cual ya esta ocupado. Elige otro horario con 2 espacios seguidos.`
-      });
+  const validateAndRegisterSlot = (slotName, labelWho) => {
+    if (!slotName) return null;
+    if (requestedSlots.has(slotName)) {
+      return `El horario ${slotName} está duplicado dentro de tu grupo (${labelWho}). Elige horarios distintos para cada persona.`;
+    }
+    const slotMs = parseMexicoDateTimeMs(dateRaw, slotName);
+    if (now >= slotMs) {
+      return `El horario ${slotName} (${labelWho}) ya pasó y no está disponible.`;
+    }
+    const taken = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === slotName);
+    if (taken) {
+      return `El horario ${slotName} (${labelWho}) acaba de ser ocupado por otro cliente. Por favor elige otra hora.`;
+    }
+    requestedSlots.add(slotName);
+    return null;
+  };
+
+  let validationErr = validateAndRegisterSlot(timeSlot, 'Tu cita');
+  if (!validationErr && secondarySlot) {
+    validationErr = validateAndRegisterSlot(secondarySlot, '2da hora de tu paquete');
+  }
+  for (let i = 0; i < extras.length && !validationErr; i++) {
+    const g = extras[i] || {};
+    const who = g.guestName ? g.guestName : `Acompañante ${i + 1}`;
+    validationErr = validateAndRegisterSlot(g.timeSlot, who);
+    if (!validationErr && g.secondarySlot) {
+      validationErr = validateAndRegisterSlot(g.secondarySlot, `2da hora de ${who}`);
     }
   }
+
+  if (validationErr) {
+    return res.status(409).json({ error: validationErr });
+  }
+
+  const extraSlotsFlat = [];
+  extras.forEach(g => {
+    if (g && g.timeSlot) extraSlotsFlat.push(g.timeSlot);
+    if (g && g.secondarySlot) extraSlotsFlat.push(g.secondarySlot);
+  });
 
   bookings[dateRaw].push({
     slot: timeSlot,
     secondarySlot: secondarySlot || null,
+    groupSlots: extraSlotsFlat,
     clientName: String(clientName).trim(),
     clientPhone: cleanPhone,
     servicesList: servicesList || 'Servicios reservados',
@@ -635,6 +627,42 @@ app.post('/api/book', async (req, res) => {
     });
   }
 
+  extras.forEach((g, idx) => {
+    if (!g || !g.timeSlot) return;
+    const guestLabel = (g.guestName && String(g.guestName).trim())
+      ? `${String(g.guestName).trim()} (Invitado de ${String(clientName).trim()})`
+      : `Acompañante ${idx + 1} de ${String(clientName).trim()}`;
+    const guestService = g.serviceName || 'Servicio de acompañante';
+
+    bookings[dateRaw].push({
+      slot: g.timeSlot,
+      parentSlot: timeSlot,
+      isContinuation: true,
+      clientName: guestLabel,
+      clientPhone: cleanPhone,
+      servicesList: guestService,
+      paymentMethod: paymentMethod || 'Efectivo',
+      confirmed: false,
+      isLastMinute: isLastMinute,
+      createdAt: now
+    });
+
+    if (g.secondarySlot) {
+      bookings[dateRaw].push({
+        slot: g.secondarySlot,
+        parentSlot: timeSlot,
+        isContinuation: true,
+        clientName: guestLabel,
+        clientPhone: cleanPhone,
+        servicesList: `${guestService} (2da hora)`,
+        paymentMethod: paymentMethod || 'Efectivo',
+        confirmed: false,
+        isLastMinute: isLastMinute,
+        createdAt: now
+      });
+    }
+  });
+
   if (cleanPhone) {
     const existingFirstAt = (phoneRecord && typeof phoneRecord === 'object' && phoneRecord.firstAttemptAt) ? phoneRecord.firstAttemptAt : now;
     phoneAttempts[cleanPhone] = {
@@ -643,10 +671,9 @@ app.post('/api/book', async (req, res) => {
     };
   }
 
-  io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
-  if (secondarySlot) {
-    io.emit('bookingUpdated', { dateRaw, timeSlot: secondarySlot, confirmed: false });
-  }
+  requestedSlots.forEach(s => {
+    io.emit('bookingUpdated', { dateRaw, timeSlot: s, confirmed: false });
+  });
   await sweepUnconfirmedExpiredBookings();
   await saveToCloud();
 
@@ -664,13 +691,16 @@ app.post('/api/confirm-attendance', async (req, res) => {
       found.confirmed = true;
       io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: true });
 
-      if (found.secondarySlot) {
-        const secondItem = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === found.secondarySlot);
-        if (secondItem) {
-          secondItem.confirmed = true;
-          io.emit('bookingUpdated', { dateRaw, timeSlot: found.secondarySlot, confirmed: true });
+      const linkedSlots = new Set();
+      if (found.secondarySlot) linkedSlots.add(found.secondarySlot);
+      if (Array.isArray(found.groupSlots)) found.groupSlots.forEach(gs => linkedSlots.add(gs));
+
+      bookings[dateRaw].forEach(item => {
+        if (typeof item === 'object' && (linkedSlots.has(item.slot) || item.parentSlot === timeSlot)) {
+          item.confirmed = true;
+          io.emit('bookingUpdated', { dateRaw, timeSlot: item.slot, confirmed: true });
         }
-      }
+      });
       await saveToCloud();
     }
   }
@@ -684,12 +714,20 @@ app.post('/api/cancel', async (req, res) => {
   const { dateRaw, timeSlot, reason } = req.body || {};
   if (dateRaw && timeSlot && Array.isArray(bookings[dateRaw])) {
     const targetObj = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === timeSlot);
-    const linkedSecond = targetObj && targetObj.secondarySlot ? targetObj.secondarySlot : null;
-    const linkedParent = targetObj && targetObj.parentSlot ? targetObj.parentSlot : null;
+    const rootSlot = (targetObj && targetObj.parentSlot) ? targetObj.parentSlot : timeSlot;
+    const rootObj = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === rootSlot);
 
-    const slotsToRemove = new Set([timeSlot]);
-    if (linkedSecond) slotsToRemove.add(linkedSecond);
-    if (linkedParent) slotsToRemove.add(linkedParent);
+    const slotsToRemove = new Set([timeSlot, rootSlot]);
+    if (targetObj && targetObj.secondarySlot) slotsToRemove.add(targetObj.secondarySlot);
+    if (rootObj && rootObj.secondarySlot) slotsToRemove.add(rootObj.secondarySlot);
+    if (rootObj && Array.isArray(rootObj.groupSlots)) {
+      rootObj.groupSlots.forEach(gs => slotsToRemove.add(gs));
+    }
+    bookings[dateRaw].forEach(item => {
+      if (typeof item === 'object' && item.parentSlot === rootSlot) {
+        slotsToRemove.add(item.slot);
+      }
+    });
 
     bookings[dateRaw] = bookings[dateRaw].filter(item => {
       const s = typeof item === 'string' ? item : item.slot;
