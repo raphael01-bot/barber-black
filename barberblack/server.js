@@ -17,7 +17,7 @@ const PORT = process.env.PORT || 3000;
 
 const JSONBIN_BIN_ID = process.env.JSONBIN_BIN_ID || "6af74e00ffd5d16053bf473b";
 const JSONBIN_API_KEY = process.env.JSONBIN_API_KEY || "$2a$10$17Ob.9aN2Q6NU4oIEVWZm.aoAUi5qHZMco1EUEhizSZULxyLoPE0K";
-const SITE_PUBLIC_URL = process.env.SITE_URL || "https://black-lion-barber.onrender.com";
+let detectedSiteUrl = process.env.SITE_URL || "https://black-lion-barber.onrender.com";
 
 const CHANCES_RESET_MS = 4 * 60 * 60 * 1000;
 
@@ -36,6 +36,15 @@ let whatsappConfig = {
   webhookUrl: process.env.WA_WEBHOOK_URL || ""
 };
 let isLoaded = false;
+
+app.use((req, res, next) => {
+  const host = req.get('host');
+  if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    detectedSiteUrl = `${proto}://${host}`;
+  }
+  next();
+});
 
 function ensureVapidConfigured() {
   if (!vapidKeys || !vapidKeys.publicKey || !vapidKeys.privateKey) {
@@ -233,7 +242,6 @@ async function sweepUnconfirmedExpiredBookings() {
         typeof item === 'object' &&
         !isContinuation &&
         !confirmed &&
-        !isLastMinute &&
         !item.whatsappReminderSent &&
         item.clientPhone &&
         nowMs >= oneHourBeforeMs &&
@@ -242,16 +250,21 @@ async function sweepUnconfirmedExpiredBookings() {
         item.whatsappReminderSent = true;
         changed = true;
 
-        const waReminderText =
-          `🦁 *RECORDATORIO DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
-          `Hola *${item.clientName || 'Cliente'}*, tu cita de hoy es en *1 hora* (*${slot}*).\n\n` +
-          `⚠️ *Importante:* Ingresa ahora al sitio y presiona *"Confirmar Asistencia"* antes de que pasen 15 minutos o el lugar se liberará automáticamente:\n` +
-          `👉 ${SITE_PUBLIC_URL}\n\n` +
-          `¡Te esperamos en The Black Lion! 💈`;
+        const waReminderText = isLastMinute
+          ? `🦁 *CITA PRÓXIMA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
+            `Hola *${item.clientName || 'Cliente'}*, apartaste tu cita de hoy a las *${slot}* (menos de 1 hora).\n\n` +
+            `⚡ *Importante:* Sé puntual y entra ahora al sitio para presionar *"Confirmar Asistencia"* en menos de *10 minutos* o el lugar se liberará:\n` +
+            `👉 ${detectedSiteUrl}\n\n` +
+            `¡Te esperamos en The Black Lion! 💈`
+          : `🦁 *RECORDATORIO DE CITA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
+            `Hola *${item.clientName || 'Cliente'}*, tu cita de hoy es en *1 hora* (*${slot}*).\n\n` +
+            `⚠️ *Importante:* Ingresa ahora al sitio y presiona *"Confirmar Asistencia"* antes de que pasen 15 minutos o el lugar se liberará automáticamente:\n` +
+            `👉 ${detectedSiteUrl}\n\n` +
+            `¡Te esperamos en The Black Lion! 💈`;
 
         sendAutomaticWhatsAppMessage(item.clientPhone, waReminderText).then(res => {
           if (res.ok) {
-            console.log(`WhatsApp automatico 1h antes enviado a ${item.clientName} (${item.clientPhone})`);
+            console.log(`WhatsApp automatico enviado a ${item.clientName} (${item.clientPhone})`);
           } else {
             console.warn(`No se pudo enviar WhatsApp automatico a ${item.clientPhone}:`, res.error);
           }
@@ -278,7 +291,7 @@ async function sweepUnconfirmedExpiredBookings() {
   }
 }
 
-setInterval(sweepUnconfirmedExpiredBookings, 20000);
+setInterval(sweepUnconfirmedExpiredBookings, 15000);
 
 function jsonBinRequest(method, endpointPath, bodyData = null) {
   return new Promise((resolve, reject) => {
@@ -369,7 +382,11 @@ async function saveToCloud() {
   }
 }
 
-app.get('/ping', (req, res) => {
+app.get('/ping', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  await sweepUnconfirmedExpiredBookings();
   res.status(200).send('OK');
 });
 
@@ -630,6 +647,7 @@ app.post('/api/book', async (req, res) => {
   if (secondarySlot) {
     io.emit('bookingUpdated', { dateRaw, timeSlot: secondarySlot, confirmed: false });
   }
+  await sweepUnconfirmedExpiredBookings();
   await saveToCloud();
 
   return res.json({ success: true, bookings });
