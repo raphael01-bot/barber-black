@@ -3,6 +3,7 @@ const http = require('http');
 const https = require('https');
 const { Server } = require('socket.io');
 const path = require('path');
+const webpush = require('web-push');
 
 const app = express();
 const server = http.createServer(app);
@@ -26,7 +27,31 @@ let bankInfo = null;
 let customTimeSlots = null;
 let dailyTimeSlots = {};
 let phoneAttempts = {};
+let vapidKeys = null;
 let isLoaded = false;
+
+function ensureVapidConfigured() {
+  if (!vapidKeys || !vapidKeys.publicKey || !vapidKeys.privateKey) {
+    vapidKeys = webpush.generateVAPIDKeys();
+  }
+  webpush.setVapidDetails(
+    'mailto:contacto@theblacklionbarbershop.com',
+    vapidKeys.publicKey,
+    vapidKeys.privateKey
+  );
+}
+
+async function sendWebPushNotification(subscription, payloadObj) {
+  if (!subscription || !subscription.endpoint) return false;
+  try {
+    ensureVapidConfigured();
+    await webpush.sendNotification(subscription, JSON.stringify(payloadObj));
+    return true;
+  } catch (err) {
+    console.error('Error enviando Web Push:', err.statusCode || err.message);
+    return false;
+  }
+}
 
 function cleanupExpiredPhoneAttempts() {
   const now = Date.now();
@@ -76,7 +101,31 @@ async function sweepUnconfirmedExpiredBookings() {
       const confirmed = typeof item === 'object' ? !!item.confirmed : false;
       const createdAt = (typeof item === 'object' && item.createdAt) ? item.createdAt : 0;
       const isLastMinute = typeof item === 'object' ? !!item.isLastMinute : false;
+      const isContinuation = typeof item === 'object' ? !!item.isContinuation : false;
       const apptMs = parseMexicoDateTimeMs(dateRaw, slot);
+      const oneHourBeforeMs = apptMs - 60 * 60 * 1000;
+
+      // Enviar Web Push real en segundo plano exactamente al entrar en la ventana de 1 hora antes
+      if (
+        typeof item === 'object' &&
+        !isContinuation &&
+        !confirmed &&
+        !isLastMinute &&
+        !item.pushSent &&
+        item.pushSubscription &&
+        nowMs >= oneHourBeforeMs &&
+        nowMs < apptMs
+      ) {
+        item.pushSent = true;
+        changed = true;
+        sendWebPushNotification(item.pushSubscription, {
+          title: '🦁 ¡Confirma tu cita! - The Black Lion',
+          body: `Tu cita es en 1 hora (${slot}). Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`,
+          url: '/'
+        }).then(ok => {
+          if (ok) console.log(`📲 Notificacion Push enviada a ${item.clientName} (${dateRaw} ${slot})`);
+        });
+      }
 
       const deadlineMs = isLastMinute
         ? Math.min(apptMs, createdAt + 10 * 60 * 1000)
@@ -98,7 +147,7 @@ async function sweepUnconfirmedExpiredBookings() {
   }
 }
 
-setInterval(sweepUnconfirmedExpiredBookings, 30000);
+setInterval(sweepUnconfirmedExpiredBookings, 20000);
 
 function jsonBinRequest(method, endpointPath, bodyData = null) {
   return new Promise((resolve, reject) => {
@@ -145,6 +194,7 @@ async function loadFromCloud() {
       customTimeSlots = Array.isArray(data.record.timeSlots) ? data.record.timeSlots : null;
       dailyTimeSlots = (data.record.dailyTimeSlots && typeof data.record.dailyTimeSlots === 'object') ? data.record.dailyTimeSlots : {};
       phoneAttempts = data.record.phoneAttempts || {};
+      vapidKeys = data.record.vapidKeys || null;
       cleanupExpiredPhoneAttempts();
       console.log("Datos cargados desde JSONBin correctamente:", Object.keys(bookings).length, "dias con citas");
     } else {
@@ -153,7 +203,12 @@ async function loadFromCloud() {
   } catch (err) {
     console.error("Error al cargar de JSONBin:", err.message);
   } finally {
+    const hadVapid = !!(vapidKeys && vapidKeys.publicKey);
+    ensureVapidConfigured();
     isLoaded = true;
+    if (!hadVapid) {
+      saveToCloud().catch(() => {});
+    }
   }
 }
 
@@ -166,7 +221,8 @@ async function saveToCloud() {
       bankInfo: bankInfo,
       timeSlots: customTimeSlots,
       dailyTimeSlots: dailyTimeSlots,
-      phoneAttempts: phoneAttempts
+      phoneAttempts: phoneAttempts,
+      vapidKeys: vapidKeys
     });
     if (res && res.record) {
       console.log("Cambios respaldados en JSONBin con exito");
@@ -197,6 +253,49 @@ app.use(express.static(__dirname));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/api/vapid-public-key', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  ensureVapidConfigured();
+  res.json({ publicKey: vapidKeys.publicKey });
+});
+
+app.post('/api/push-subscribe', async (req, res) => {
+  if (!isLoaded) {
+    await loadFromCloud();
+  }
+  const { dateRaw, timeSlot, clientPhone, subscription } = req.body || {};
+  if (!subscription || !subscription.endpoint) {
+    return res.status(400).json({ error: 'Suscripcion push invalida' });
+  }
+
+  let updated = false;
+  if (dateRaw && timeSlot && Array.isArray(bookings[dateRaw])) {
+    const found = bookings[dateRaw].find(item => typeof item === 'object' && item.slot === timeSlot && !item.isContinuation);
+    if (found) {
+      found.pushSubscription = subscription;
+      updated = true;
+    }
+  } else if (clientPhone) {
+    const cleanPhone = String(clientPhone).replace(/\D/g, '');
+    for (const d of Object.keys(bookings)) {
+      if (!Array.isArray(bookings[d])) continue;
+      for (const item of bookings[d]) {
+        if (typeof item === 'object' && !item.isContinuation && item.clientPhone === cleanPhone) {
+          item.pushSubscription = subscription;
+          updated = true;
+        }
+      }
+    }
+  }
+
+  if (updated) {
+    await saveToCloud();
+  }
+  return res.json({ success: true, updated });
 });
 
 app.get('/api/state', async (req, res) => {
@@ -271,7 +370,7 @@ app.post('/api/book', async (req, res) => {
   }
   cleanupExpiredPhoneAttempts();
 
-  const { dateRaw, timeSlot, secondarySlot, clientName, clientPhone, servicesList, paymentMethod } = req.body || {};
+  const { dateRaw, timeSlot, secondarySlot, clientName, clientPhone, servicesList, paymentMethod, pushSubscription } = req.body || {};
 
   if (!dateRaw || !timeSlot) {
     return res.status(400).json({ error: 'Datos de cita incompletos.' });
@@ -334,6 +433,8 @@ app.post('/api/book', async (req, res) => {
     paymentMethod: paymentMethod || 'Efectivo',
     confirmed: false,
     isLastMinute: isLastMinute,
+    pushSubscription: pushSubscription || null,
+    pushSent: false,
     createdAt: now
   });
 
