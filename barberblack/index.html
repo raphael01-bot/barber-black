@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -671,17 +672,60 @@
       if ('serviceWorker' in navigator) {
         try {
           swRegistration = await navigator.serviceWorker.register('/sw.js');
+          await navigator.serviceWorker.ready;
         } catch (e) {}
+      }
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function subscribeBrowserToWebPush() {
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+        const reg = swRegistration || await navigator.serviceWorker.ready;
+        if (!reg || !reg.pushManager) return null;
+
+        let sub = await reg.pushManager.getSubscription();
+        if (sub) return sub.toJSON();
+
+        const keyRes = await fetch('/api/vapid-public-key');
+        if (!keyRes.ok) return null;
+        const { publicKey } = await keyRes.json();
+        if (!publicKey) return null;
+
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey)
+        });
+        return sub ? sub.toJSON() : null;
+      } catch (e) {
+        return null;
       }
     }
 
     async function ensureAutoNotificationPermission() {
       if (!('Notification' in window)) return false;
-      if (Notification.permission === 'granted') return true;
+      if (Notification.permission === 'granted') {
+        await subscribeBrowserToWebPush();
+        return true;
+      }
       if (Notification.permission === 'default') {
         try {
           const perm = await Notification.requestPermission();
-          return perm === 'granted';
+          if (perm === 'granted') {
+            await subscribeBrowserToWebPush();
+            return true;
+          }
+          return false;
         } catch (e) {
           return false;
         }
@@ -1894,6 +1938,7 @@
       }
 
       await ensureAutoNotificationPermission();
+      const pushSubscription = await subscribeBrowserToWebPush();
 
       const btnConfirm = document.getElementById('btnConfirm');
       btnConfirm.disabled = true;
@@ -1916,7 +1961,8 @@
             clientName: name,
             clientPhone: phone,
             servicesList: servicesNames,
-            paymentMethod: selectedPaymentMethod
+            paymentMethod: selectedPaymentMethod,
+            pushSubscription: pushSubscription
           })
         });
 
@@ -2479,3 +2525,4 @@
   </script>
 </body>
 </html>
+```
