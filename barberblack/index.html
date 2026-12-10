@@ -359,132 +359,189 @@
   </div>
 
   <!-- MODAL DE ADMINISTRACIÓN DEL DUEÑO -->
-  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <h3 class="font-royal font-bold text-base text-amber-400 flex items-center gap-2">
-          <i class="fa-solid fa-user-shield"></i> PANEL DEL DUEÑO
-        </h3>
-        <button type="button" onclick="closeAdminModal()" class="text-zinc-400 hover:text-white text-sm p-1">
-          <i class="fa-solid fa-xmark text-lg"></i>
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-4 sm:p-5 space-y-4 shadow-2xl my-auto max-h-[92vh] flex flex-col">
+      <!-- ENCABEZADO MODAL ADMIN -->
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl gold-gradient text-zinc-950 flex items-center justify-center font-black text-sm">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <h3 class="font-royal font-bold text-sm sm:text-base text-amber-400 leading-tight">PANEL DEL DUEÑO</h3>
+            <p class="text-[10px] text-zinc-400">Gestión en tiempo real • The Black Lion</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAdminModal()" class="w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-base"></i>
         </button>
       </div>
 
       <!-- LOGIN ADMIN -->
-      <div id="adminLoginBox" class="space-y-3">
-        <p class="text-xs text-zinc-300">Ingresa tu clave de administrador para editar precios, agregar paquetes, pausar días o gestionar citas:</p>
-        <input type="password" id="adminPinInput" placeholder="Clave de acceso" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
-        <button type="button" onclick="verifyAdminPin()" class="w-full py-2.5 rounded-xl gold-gradient text-zinc-950 font-extrabold text-xs">
+      <div id="adminLoginBox" class="space-y-3 py-2">
+        <p class="text-xs text-zinc-300 leading-relaxed">Ingresa tu clave de administrador para gestionar citas, pausar días, editar horarios, precios y WhatsApp automático:</p>
+        <input type="password" id="adminPinInput" onkeydown="if(event.key==='Enter') verifyAdminPin()" placeholder="Clave de acceso (PIN)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-amber-400">
+        <button type="button" onclick="verifyAdminPin()" class="w-full py-3 rounded-xl gold-gradient text-zinc-950 font-extrabold text-xs shadow-lg">
           Entrar al Panel
         </button>
       </div>
 
-      <!-- CONTENIDO ADMIN -->
-      <div id="adminContentBox" class="hidden space-y-4">
-
-        <!-- RECORDATORIOS AUTOMÁTICOS POR WHATSAPP -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-emerald-500/30 space-y-2.5">
-          <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-            <i class="fa-brands fa-whatsapp"></i> WhatsApp Automático (1h antes - iPhone y Android)
-          </h4>
-          <p class="text-[10px] text-zinc-400 leading-tight">
-            Conecta tu instancia de <strong>UltraMsg</strong> o <strong>CallMeBot</strong> para que el servidor envíe el recordatorio directo al WhatsApp del cliente 1 hora antes:
-          </p>
-          <div class="space-y-2">
-            <select id="adminWaProvider" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-              <option value="ultramsg">UltraMsg (Recomendado iOS/Android)</option>
-              <option value="callmebot">CallMeBot API</option>
-              <option value="custom">Webhook Personalizado (POST JSON)</option>
-            </select>
-            <input type="text" id="adminWaInstanceId" placeholder="UltraMsg Instance ID (ej. instance198385)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-            <input type="password" id="adminWaToken" placeholder="Token / API Key de WhatsApp" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-            <input type="text" id="adminWaWebhookUrl" placeholder="URL Webhook (solo si eliges Webhook Personalizado)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-            <input type="tel" id="adminWaTestPhone" placeholder="Número de prueba (10 dígitos, distinto al dueño)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-            <button type="button" onclick="testAdminWhatsApp()" id="btnTestWa" class="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba
-            </button>
-          </div>
-        </div>
-
-        <!-- CONFIGURAR DATOS BANCARIOS PARA TRANSFERENCIA -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-amber-500/30 space-y-2.5">
-          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-            <i class="fa-solid fa-building-columns"></i> Cuenta Bancaria para Transferencias
-          </h4>
-          <p class="text-[10px] text-zinc-400 leading-tight">
-            Estos datos aparecerán cuando el cliente elija "Tarjeta / Transf." al agendar:
-          </p>
-          <div class="space-y-2">
-            <input type="text" id="adminBankName" placeholder="Nombre del Banco (ej. BBVA, Nu, Mercado Pago)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
-            <input type="text" id="adminBankHolder" placeholder="Nombre del Titular de la cuenta" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
-            <input type="text" id="adminBankAccount" placeholder="CLABE Interbancaria o Número de Tarjeta" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-400">
-          </div>
-        </div>
-
-        <!-- CONFIGURAR HORARIOS DISPONIBLES POR DÍA -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-amber-500/30 space-y-2.5">
-          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-            <i class="fa-regular fa-clock"></i> Horarios de Atención por Día
-          </h4>
-          <p class="text-[10px] text-zinc-400 leading-tight">
-            Elige un día específico (o "Todos los días") y activa o desactiva las horas en las que darás servicio:
-          </p>
-          <select id="adminScheduleDaySelect" onchange="renderAdminTimeSlotsManager()" class="w-full bg-zinc-900 border border-amber-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-bold focus:outline-none">
-            <option value="ALL">🌐 Aplicar a Todos los Días (Horario General)</option>
-          </select>
-          <div id="adminTimeSlotsList" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
-          <div class="flex gap-1.5 pt-1">
-            <input type="text" id="newCustomSlotInput" placeholder="Ej. 08:00 PM o 11:00 AM" class="w-2/3 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
-            <button type="button" onclick="adminAddCustomTimeSlot()" class="w-1/3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 rounded-lg text-[11px] font-bold">
-              + Hora
-            </button>
-          </div>
-        </div>
-
-        <!-- PAUSAR / REANUDAR DÍAS DE SERVICIO -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-2">
-          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">Pausar / Cerrar Días Específicos</h4>
-          <p class="text-[10px] text-zinc-400">Si marcas un día como "Pausado", los clientes verán que no hay servicio ese día y no podrán agendar.</p>
-          <div id="adminDaysList" class="space-y-1.5"></div>
-        </div>
-
-        <!-- CITAS AGENDADAS DEL DÍA -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-2">
-          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">Citas Reservadas (Liberar Espacio)</h4>
-          <div id="adminBookingsList" class="space-y-1.5 max-h-40 overflow-y-auto text-xs text-zinc-400">
-            No hay citas agendadas aún.
-          </div>
-        </div>
-
-        <!-- EDITAR PRECIOS SERVICIOS -->
-        <div class="space-y-2">
-          <h4 class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Precios Servicios Individuales</h4>
-          <div id="adminServicesList" class="space-y-2"></div>
-        </div>
-
-        <!-- EDITAR PRECIOS PAQUETES -->
-        <div class="space-y-2">
-          <h4 class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Precios Paquetes</h4>
-          <div id="adminPackagesList" class="space-y-2"></div>
-        </div>
-
-        <!-- AGREGAR NUEVO PAQUETE -->
-        <div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-2.5">
-          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">+ Agregar Nuevo Paquete</h4>
-          <input type="text" id="newPkgName" placeholder="Nombre del paquete (ej. VIP Gold)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white">
-          <input type="number" id="newPkgPrice" placeholder="Precio ($ MXN)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white">
-          <input type="text" id="newPkgItems" placeholder="Servicios separados por coma (ej. Corte, Barba, Mascarilla)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white">
-          <select id="newPkgDuration" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200">
-            <option value="1">Duración: 1 hora (ocupa 1 horario)</option>
-            <option value="2">Duración: 1h 30m (ocupa 2 horarios seguidos)</option>
-          </select>
-          <button type="button" onclick="adminAddPackage()" class="w-full py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs border border-amber-500/30">
-            Agregar Paquete
+      <!-- CONTENIDO ADMIN ORGANIZADO POR PESTAÑAS -->
+      <div id="adminContentBox" class="hidden flex-1 flex flex-col min-h-0 space-y-3">
+        <!-- NAVEGACIÓN DE PESTAÑAS ADMIN -->
+        <div class="grid grid-cols-4 gap-1.5 bg-zinc-950 p-1.5 rounded-xl border border-zinc-800 shrink-0">
+          <button type="button" id="adminTabBtn_citas" onclick="switchAdminTab('citas')" class="py-2 px-1 rounded-lg text-[10px] font-extrabold flex flex-col items-center justify-center gap-1 transition-all gold-gradient text-zinc-950">
+            <i class="fa-solid fa-calendar-day text-xs"></i>
+            <span>Citas/Días</span>
+          </button>
+          <button type="button" id="adminTabBtn_horarios" onclick="switchAdminTab('horarios')" class="py-2 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all text-zinc-400 hover:text-white">
+            <i class="fa-regular fa-clock text-xs"></i>
+            <span>Horarios</span>
+          </button>
+          <button type="button" id="adminTabBtn_precios" onclick="switchAdminTab('precios')" class="py-2 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all text-zinc-400 hover:text-white">
+            <i class="fa-solid fa-tags text-xs"></i>
+            <span>Precios</span>
+          </button>
+          <button type="button" id="adminTabBtn_config" onclick="switchAdminTab('config')" class="py-2 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all text-zinc-400 hover:text-white">
+            <i class="fa-brands fa-whatsapp text-xs"></i>
+            <span>Whats/Banco</span>
           </button>
         </div>
 
-        <button type="button" onclick="saveAdminChanges()" class="w-full py-3 rounded-xl gold-gradient text-zinc-950 font-extrabold text-xs shadow-lg">
-          Guardar y Actualizar para Todos
+        <!-- ÁREA SCROLLEABLE DE LAS PESTAÑAS -->
+        <div class="flex-1 overflow-y-auto space-y-4 pr-0.5">
+
+          <!-- PESTAÑA 1: CITAS Y PAUSAR DÍAS -->
+          <div id="adminTabPanel_citas" class="space-y-4">
+            <!-- PAUSAR / REANUDAR DÍAS DE SERVICIO (GUARDADO INSTANTÁNEO) -->
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-store-slash"></i> Pausar / Cerrar Días
+                </h4>
+                <span id="pauseSyncIndicator" class="text-[10px] text-emerald-400 font-semibold hidden">
+                  <i class="fa-solid fa-check"></i> Guardado
+                </span>
+              </div>
+              <p class="text-[11px] text-zinc-400 leading-snug">
+                Toca el botón de cualquier día para cerrarlo o abrirlo al instante. Los clientes verán el día bloqueado automáticamente.
+              </p>
+              <div id="adminDaysList" class="space-y-2"></div>
+            </div>
+
+            <!-- CITAS AGENDADAS DEL DÍA -->
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-list-check"></i> Citas Reservadas
+                </h4>
+                <span id="adminBookingsCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300">0 citas</span>
+              </div>
+              <div id="adminBookingsList" class="space-y-2 max-h-60 overflow-y-auto text-xs text-zinc-400">
+                No hay citas agendadas aún.
+              </div>
+            </div>
+          </div>
+
+          <!-- PESTAÑA 2: HORARIOS POR DÍA -->
+          <div id="adminTabPanel_horarios" class="hidden space-y-4">
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-3">
+              <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-regular fa-clock"></i> Horarios de Atención
+              </h4>
+              <p class="text-[11px] text-zinc-400 leading-snug">
+                Selecciona "Todos los Días" o un día específico y toca cada hora para activarla o desactivarla:
+              </p>
+              <select id="adminScheduleDaySelect" onchange="renderAdminTimeSlotsManager()" class="w-full bg-zinc-900 border border-amber-500/40 rounded-xl px-3 py-2.5 text-xs text-amber-300 font-bold focus:outline-none">
+                <option value="ALL">🌐 Aplicar a Todos los Días (Horario General)</option>
+              </select>
+              <div id="adminTimeSlotsList" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              <div class="flex gap-2 pt-2 border-t border-zinc-800/80">
+                <input type="text" id="newCustomSlotInput" placeholder="Ej. 08:30 PM o 11:00 AM" class="w-2/3 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                <button type="button" onclick="adminAddCustomTimeSlot()" class="w-1/3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 rounded-xl text-xs font-bold">
+                  + Hora
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PESTAÑA 3: PRECIOS Y PAQUETES -->
+          <div id="adminTabPanel_precios" class="hidden space-y-4">
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 space-y-2.5">
+              <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-scissors"></i> Servicios Individuales
+              </h4>
+              <div id="adminServicesList" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 space-y-2.5">
+              <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-gem"></i> Paquetes Exclusivos
+              </h4>
+              <div id="adminPackagesList" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
+              <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">+ Crear Nuevo Paquete</h4>
+              <input type="text" id="newPkgName" placeholder="Nombre del paquete (ej. VIP Gold)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+              <input type="number" id="newPkgPrice" placeholder="Precio ($ MXN)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+              <input type="text" id="newPkgItems" placeholder="Servicios separados por coma (ej. Corte, Barba, Mascarilla)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+              <select id="newPkgDuration" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200">
+                <option value="1">Duración: 1 hora (ocupa 1 horario)</option>
+                <option value="2">Duración: 1h 30m (ocupa 2 horarios seguidos)</option>
+              </select>
+              <button type="button" onclick="adminAddPackage()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs border border-amber-500/30">
+                + Agregar Paquete a la Lista
+              </button>
+            </div>
+          </div>
+
+          <!-- PESTAÑA 4: WHATSAPP AUTOMÁTICO Y CUENTA BANCARIA -->
+          <div id="adminTabPanel_config" class="hidden space-y-4">
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-emerald-500/30 space-y-2.5">
+              <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-brands fa-whatsapp"></i> WhatsApp Automático (1h antes)
+              </h4>
+              <p class="text-[11px] text-zinc-400 leading-snug">
+                Conecta tu cuenta de <strong>UltraMsg</strong> o <strong>CallMeBot</strong> para enviar recordatorios automáticos a iPhone y Android:
+              </p>
+              <div class="space-y-2">
+                <select id="adminWaProvider" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                  <option value="ultramsg">UltraMsg (Recomendado iOS/Android)</option>
+                  <option value="callmebot">CallMeBot API</option>
+                  <option value="custom">Webhook Personalizado (POST JSON)</option>
+                </select>
+                <input type="text" id="adminWaInstanceId" placeholder="UltraMsg Instance ID (ej. instance198385)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <input type="password" id="adminWaToken" placeholder="Token / API Key de WhatsApp" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <input type="text" id="adminWaWebhookUrl" placeholder="URL Webhook (solo si eliges Webhook Personalizado)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <input type="tel" id="adminWaTestPhone" placeholder="Número de prueba (10 dígitos, distinto al dueño)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <button type="button" onclick="testAdminWhatsApp()" id="btnTestWa" class="w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
+              <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-building-columns"></i> Cuenta Bancaria (Transferencias)
+              </h4>
+              <p class="text-[11px] text-zinc-400 leading-snug">
+                Estos datos se muestran cuando el cliente selecciona "Tarjeta / Transf.":
+              </p>
+              <div class="space-y-2">
+                <input type="text" id="adminBankName" placeholder="Nombre del Banco (ej. BBVA, Nu, Mercado Pago)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                <input type="text" id="adminBankHolder" placeholder="Nombre del Titular de la cuenta" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                <input type="text" id="adminBankAccount" placeholder="CLABE Interbancaria o Número de Tarjeta" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-400">
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- BOTÓN GUARDAR FIJO ABAJO -->
+        <button type="button" onclick="saveAdminChanges()" id="btnSaveAdminAll" class="w-full py-3 rounded-xl gold-gradient text-zinc-950 font-extrabold text-xs shadow-lg shrink-0 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>Guardar Todos los Cambios</span>
         </button>
       </div>
     </div>
@@ -492,7 +549,7 @@
 
   <script>
     const BARBER_PHONE = "525620956435";
-    const ADMIN_PIN = "blacklion2026";
+    const ADMIN_PIN = "2025";
     const MAX_BOOKING_CHANCES = 2;
     const CHANCES_RESET_MS = 4 * 60 * 60 * 1000;
     const MY_BOOKING_COOKIE_NAME = "blacklion_active_booking_v1";
@@ -744,18 +801,14 @@
       });
 
       socket.on('pausedDaysUpdated', (newPausedDays) => {
+        if (pendingSyncActions.has('paused_days_sync')) return;
         pausedDays = Array.isArray(newPausedDays) ? newPausedDays : [];
         safeStorageSet('blacklion_paused_days', JSON.stringify(pausedDays));
         renderDays();
         renderTimeSlots();
         updateSummaryUI();
-      });
-
-      socket.on('bankInfoUpdated', (newBankInfo) => {
-        if (newBankInfo && typeof newBankInfo === 'object') {
-          BANK_INFO = { ...BANK_INFO, ...newBankInfo };
-          safeStorageSet('blacklion_bank_info', JSON.stringify(BANK_INFO));
-          updateBankDetailsUI();
+        if (!document.getElementById('adminModal').classList.contains('hidden')) {
+          renderAdminLists();
         }
       });
 
@@ -789,7 +842,7 @@
         if (pendingSyncActions.size === 0 && data.bookings) {
           cloudBookings = data.bookings;
         }
-        if (Array.isArray(data.pausedDays)) {
+        if (Array.isArray(data.pausedDays) && !pendingSyncActions.has('paused_days_sync')) {
           pausedDays = data.pausedDays;
           safeStorageSet('blacklion_paused_days', JSON.stringify(pausedDays));
         }
@@ -2246,6 +2299,7 @@
       if (pin === ADMIN_PIN) {
         document.getElementById('adminLoginBox').classList.add('hidden');
         document.getElementById('adminContentBox').classList.remove('hidden');
+        switchAdminTab('citas');
         try {
           const res = await fetch('/api/admin/state', { cache: 'no-store' });
           if (res.ok) {
@@ -2264,81 +2318,69 @@
       }
     }
 
-    async function testAdminWhatsApp() {
-      const btn = document.getElementById('btnTestWa');
-      btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Enviando prueba...`;
-      const cfg = {
-        provider: document.getElementById('adminWaProvider').value,
-        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
-        token: document.getElementById('adminWaToken').value.trim(),
-        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
-      };
-      const testPhone = document.getElementById('adminWaTestPhone').value.trim();
-      try {
-        const res = await fetch('/api/admin/test-whatsapp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ whatsappConfig: cfg, testPhone: testPhone })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          showModal(`✅ ¡Mensaje de prueba enviado con éxito al ${testPhone}! Revisa tu WhatsApp.`);
+    function switchAdminTab(tabKey) {
+      const tabs = ['citas', 'horarios', 'precios', 'config'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`adminTabBtn_${t}`);
+        const panel = document.getElementById(`adminTabPanel_${t}`);
+        if (!btn || !panel) return;
+        if (t === tabKey) {
+          btn.className = "py-2 px-1 rounded-lg text-[10px] font-extrabold flex flex-col items-center justify-center gap-1 transition-all gold-gradient text-zinc-950 shadow";
+          panel.classList.remove('hidden');
         } else {
-          showModal(`❌ No se pudo enviar el WhatsApp de prueba: ${data.error || 'Verifica tu Instance ID, Token y que el número sea distinto al del dueño.'}`);
+          btn.className = "py-2 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all text-zinc-400 hover:text-white";
+          panel.classList.add('hidden');
         }
-      } catch (e) {
-        showModal("❌ Error de conexión al probar WhatsApp.");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba`;
-      }
+      });
     }
 
     function renderAdminLists() {
-      document.getElementById('adminBankName').value = BANK_INFO.bankName === 'No configurado' ? '' : (BANK_INFO.bankName || '');
-      document.getElementById('adminBankHolder').value = BANK_INFO.accountHolder === 'The Black Lion' ? '' : (BANK_INFO.accountHolder || '');
-      document.getElementById('adminBankAccount').value = BANK_INFO.accountNumber === 'Pendiente por configurar' ? '' : (BANK_INFO.accountNumber || '');
-
-      const daySelect = document.getElementById('adminScheduleDaySelect');
-      const prevSelectVal = daySelect.value || 'ALL';
-      const upcomingDays = getUpcomingWorkDays();
-      daySelect.innerHTML = `<option value="ALL">🌐 Aplicar a Todos los Días (Horario General)</option>`;
-      upcomingDays.forEach(d => {
-        daySelect.innerHTML += `<option value="${d.raw}">📅 Solo ${d.label} (${d.raw})</option>`;
-      });
-      if ([...daySelect.options].some(o => o.value === prevSelectVal)) {
-        daySelect.value = prevSelectVal;
-      }
-
-      renderAdminTimeSlotsManager();
-
       const daysAdmin = document.getElementById('adminDaysList');
       daysAdmin.innerHTML = '';
-      upcomingDays.forEach(d => {
+      const workDays = getUpcomingWorkDays();
+      workDays.forEach(d => {
         const isPaused = pausedDays.includes(d.raw);
         daysAdmin.innerHTML += `
-          <div class="flex items-center justify-between bg-zinc-900 px-3 py-2 rounded-lg border ${isPaused ? 'border-rose-500/40' : 'border-zinc-800'} text-xs">
+          <div class="flex items-center justify-between bg-zinc-900 px-3 py-2.5 rounded-xl border ${isPaused ? 'border-rose-500/40' : 'border-zinc-800'}">
             <div>
-              <span class="font-bold text-zinc-200">${d.label}</span>
-              <span class="block text-[10px] ${isPaused ? 'text-rose-400 font-semibold' : 'text-emerald-400'}">${isPaused ? 'Pausado (No disponible)' : 'Servicio Activo'}</span>
+              <span class="text-xs font-bold ${isPaused ? 'text-rose-400' : 'text-zinc-200'}">${d.label}</span>
+              <span class="block text-[10px] ${isPaused ? 'text-rose-400/80' : 'text-emerald-400'}">
+                ${isPaused ? '● Cerrado / Pausado' : '● Abierto al público'}
+              </span>
             </div>
-            <button type="button" onclick="adminTogglePauseDay('${d.raw}')" class="px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all ${isPaused ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'}">
+            <button type="button" onclick="adminTogglePauseDay('${d.raw}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+              isPaused
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                : 'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
+            }">
               ${isPaused ? 'Reanudar Día' : 'Pausar Día'}
             </button>
           </div>
         `;
       });
 
+      const daySelect = document.getElementById('adminScheduleDaySelect');
+      if (daySelect) {
+        const currentVal = daySelect.value || 'ALL';
+        daySelect.innerHTML = `<option value="ALL">🌐 Aplicar a Todos los Días (Horario General)</option>`;
+        workDays.forEach(d => {
+          const hasCustom = Array.isArray(DAILY_TIME_SLOTS[d.raw]) && DAILY_TIME_SLOTS[d.raw].length > 0;
+          daySelect.innerHTML += `<option value="${d.raw}">${d.label} ${hasCustom ? '(Horario personalizado)' : '(Usa general)'}</option>`;
+        });
+        daySelect.value = currentVal;
+      }
+
+      renderAdminTimeSlotsManager();
+
       const sAdmin = document.getElementById('adminServicesList');
       sAdmin.innerHTML = '';
-      SERVICES.forEach((s, idx) => {
+      SERVICES.forEach((s, i) => {
         sAdmin.innerHTML += `
-          <div class="flex items-center justify-between bg-zinc-950 p-2.5 rounded-xl border border-zinc-800 gap-2">
-            <span class="text-xs text-zinc-200 font-medium truncate">${s.name}</span>
+          <div class="flex items-center justify-between bg-zinc-900 p-2.5 rounded-xl border border-zinc-800 gap-2">
+            <input type="text" value="${s.name}" onchange="SERVICES[${i}].name=this.value" class="bg-transparent text-xs text-white font-semibold w-2/3 focus:outline-none">
             <div class="flex items-center gap-1">
-              <span class="text-xs text-amber-400">$</span>
-              <input type="number" value="${s.price}" onchange="SERVICES[${idx}].price = Number(this.value)" class="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-white text-right">
+              <span class="text-amber-400 text-xs">$</span>
+              <input type="number" value="${s.price}" onchange="SERVICES[${i}].price=Number(this.value)" class="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-amber-400 font-bold w-16 text-right">
             </div>
           </div>
         `;
@@ -2346,29 +2388,42 @@
 
       const pAdmin = document.getElementById('adminPackagesList');
       pAdmin.innerHTML = '';
-      PACKAGES.forEach((p, idx) => {
+      PACKAGES.forEach((p, i) => {
         pAdmin.innerHTML += `
-          <div class="flex items-center justify-between bg-zinc-950 p-2.5 rounded-xl border border-zinc-800 gap-2">
-            <span class="text-xs text-zinc-200 font-medium truncate">Paquete ${p.name}</span>
-            <div class="flex items-center gap-2">
-              <div class="flex items-center gap-1">
-                <span class="text-xs text-amber-400">$</span>
-                <input type="number" value="${p.price}" onchange="PACKAGES[${idx}].price = Number(this.value)" class="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-white text-right">
-              </div>
-              <button type="button" onclick="adminDeletePackage(${idx})" class="text-rose-500 hover:text-rose-400 text-xs px-1"><i class="fa-solid fa-trash"></i></button>
+          <div class="flex items-center justify-between bg-zinc-900 p-2.5 rounded-xl border border-zinc-800 gap-2">
+            <div class="w-2/3">
+              <input type="text" value="${p.name}" onchange="PACKAGES[${i}].name=this.value" class="bg-transparent text-xs text-white font-semibold w-full focus:outline-none">
+              <select onchange="PACKAGES[${i}].slotsNeeded=Number(this.value)" class="mt-1 bg-zinc-950 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] text-zinc-400">
+                <option value="1" ${!itemRequiresTwoSlots(p) ? 'selected' : ''}>Duración: 1 hora</option>
+                <option value="2" ${itemRequiresTwoSlots(p) ? 'selected' : ''}>Duración: 1h 30m (2h)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-amber-400 text-xs">$</span>
+              <input type="number" value="${p.price}" onchange="PACKAGES[${i}].price=Number(this.value)" class="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-amber-400 font-bold w-16 text-right">
+              <button type="button" onclick="adminRemovePackage(${i})" class="text-rose-400 hover:text-rose-300 px-1" title="Eliminar paquete">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
             </div>
           </div>
         `;
       });
 
+      document.getElementById('adminBankName').value = BANK_INFO.bankName === 'No configurado' ? '' : (BANK_INFO.bankName || '');
+      document.getElementById('adminBankHolder').value = BANK_INFO.accountHolder || '';
+      document.getElementById('adminBankAccount').value = BANK_INFO.accountNumber === 'Pendiente por configurar' ? '' : (BANK_INFO.accountNumber || '');
+
       const bAdmin = document.getElementById('adminBookingsList');
+      const countBadge = document.getElementById('adminBookingsCountBadge');
       bAdmin.innerHTML = '';
       let hasBookings = false;
+      let activeBookingsCount = 0;
       Object.keys(cloudBookings).forEach(dateKey => {
         const list = cloudBookings[dateKey];
         if (list && list.length > 0) {
           hasBookings = true;
           list.forEach(item => {
+            activeBookingsCount++;
             const slotName = typeof item === 'string' ? item : item.slot;
             const isConf = typeof item === 'object' && item.confirmed;
             const cName = (typeof item === 'object' && item.clientName) ? item.clientName : 'Cliente';
@@ -2376,36 +2431,41 @@
             const cPhone = (typeof item === 'object' && item.clientPhone) ? item.clientPhone : '';
 
             bAdmin.innerHTML += `
-              <div class="flex items-center justify-between bg-zinc-900 px-2.5 py-2 rounded-lg border border-zinc-800">
-                <div>
-                  <span class="text-zinc-200 font-semibold">${dateKey} • ${slotName}</span>
-                  <span class="block text-[10px] text-zinc-400">${cName} ${cPhone ? `(${cPhone})` : ''} ${payM ? `• ${payM}` : ''}</span>
+              <div class="flex items-center justify-between bg-zinc-900 px-3 py-2.5 rounded-xl border border-zinc-800 gap-2">
+                <div class="min-w-0">
+                  <span class="text-zinc-200 font-bold block truncate">${dateKey} • ${slotName}</span>
+                  <span class="block text-[10px] text-zinc-400 truncate">${cName} ${cPhone ? `(${cPhone})` : ''} ${payM ? `• ${payM}` : ''}</span>
                   <span class="text-[10px] ${isConf ? 'text-emerald-400' : 'text-amber-400'} font-bold">${isConf ? '✓ Confirmada' : '⏳ Pendiente'}</span>
                 </div>
-                <button type="button" onclick="adminFreeSlot('${dateKey}', '${slotName}')" class="text-rose-400 hover:underline text-[10px] font-bold">Liberar</button>
+                <button type="button" onclick="adminFreeSlot('${dateKey}', '${slotName}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-[10px] font-bold">Liberar</button>
               </div>
             `;
           });
         }
       });
-      if (!hasBookings) bAdmin.innerHTML = 'No hay citas agendadas aún.';
+      if (countBadge) {
+        countBadge.innerText = `${activeBookingsCount} ${activeBookingsCount === 1 ? 'cita' : 'citas'}`;
+      }
+      if (!hasBookings) bAdmin.innerHTML = '<p class="text-center py-4 text-zinc-500">No hay citas agendadas aún.</p>';
     }
 
     function renderAdminTimeSlotsManager() {
-      const tAdmin = document.getElementById('adminTimeSlotsList');
-      const targetDay = document.getElementById('adminScheduleDaySelect').value || 'ALL';
-      tAdmin.innerHTML = '';
+      const container = document.getElementById('adminTimeSlotsList');
+      const daySelect = document.getElementById('adminScheduleDaySelect');
+      if (!container || !daySelect) return;
 
-      const baseSlots = targetDay === 'ALL'
+      const targetDay = daySelect.value || 'ALL';
+      const activeList = targetDay === 'ALL'
         ? TIME_SLOTS
         : (Array.isArray(DAILY_TIME_SLOTS[targetDay]) && DAILY_TIME_SLOTS[targetDay].length > 0 ? DAILY_TIME_SLOTS[targetDay] : TIME_SLOTS);
 
-      const allKnownSlots = sortSlotsChronologically(Array.from(new Set([...DEFAULT_TIME_SLOTS, ...TIME_SLOTS, ...baseSlots])));
+      const allCandidateSlots = sortSlotsChronologically(Array.from(new Set([...DEFAULT_TIME_SLOTS, ...TIME_SLOTS, ...activeList])));
+      container.innerHTML = '';
 
-      allKnownSlots.forEach(slot => {
-        const isEnabled = baseSlots.includes(slot);
-        tAdmin.innerHTML += `
-          <button type="button" onclick="adminToggleTimeSlot('${slot}')" class="px-2 py-1.5 rounded-lg border text-[11px] font-bold flex items-center justify-between transition-all ${
+      allCandidateSlots.forEach(slot => {
+        const isEnabled = activeList.includes(slot);
+        container.innerHTML += `
+          <button type="button" onclick="adminToggleTimeSlot('${slot}')" class="py-2 px-2 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-between ${
             isEnabled
               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
               : 'bg-zinc-900 border-zinc-800 text-zinc-500 line-through'
@@ -2418,13 +2478,14 @@
     }
 
     function adminToggleTimeSlot(slot) {
-      const targetDay = document.getElementById('adminScheduleDaySelect').value || 'ALL';
+      const daySelect = document.getElementById('adminScheduleDaySelect');
+      const targetDay = daySelect ? daySelect.value : 'ALL';
 
       if (targetDay === 'ALL') {
         const idx = TIME_SLOTS.indexOf(slot);
         if (idx > -1) {
           if (TIME_SLOTS.length <= 1) {
-            showModal("Debe quedar al menos 1 horario activo en el día.");
+            showModal("Debe quedar al menos 1 horario activo.");
             return;
           }
           TIME_SLOTS.splice(idx, 1);
@@ -2489,17 +2550,46 @@
       updateSummaryUI();
     }
 
-    function adminTogglePauseDay(dateRaw) {
+    async function adminTogglePauseDay(dateRaw) {
       const idx = pausedDays.indexOf(dateRaw);
       if (idx > -1) {
         pausedDays.splice(idx, 1);
       } else {
         pausedDays.push(dateRaw);
       }
+
+      safeStorageSet('blacklion_paused_days', JSON.stringify(pausedDays));
       renderAdminLists();
       renderDays();
       renderTimeSlots();
       updateSummaryUI();
+
+      pendingSyncActions.add('paused_days_sync');
+      const indicator = document.getElementById('pauseSyncIndicator');
+      if (indicator) {
+        indicator.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`;
+        indicator.className = "text-[10px] text-amber-400 font-semibold";
+        indicator.classList.remove('hidden');
+      }
+
+      try {
+        const res = await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pausedDays: pausedDays })
+        });
+        if (res.ok && indicator) {
+          indicator.innerHTML = `<i class="fa-solid fa-check"></i> Guardado`;
+          indicator.className = "text-[10px] text-emerald-400 font-semibold";
+          setTimeout(() => indicator.classList.add('hidden'), 2000);
+        }
+      } catch (e) {
+        if (socket && socket.connected) {
+          socket.emit('updatePausedDays', pausedDays);
+        }
+      } finally {
+        pendingSyncActions.delete('paused_days_sync');
+      }
     }
 
     function adminAddPackage() {
@@ -2522,17 +2612,18 @@
       document.getElementById('newPkgName').value = '';
       document.getElementById('newPkgPrice').value = '';
       document.getElementById('newPkgItems').value = '';
-      document.getElementById('newPkgDuration').value = '1';
       renderAdminLists();
+      renderPackages();
     }
 
-    function adminDeletePackage(idx) {
+    function adminRemovePackage(idx) {
       PACKAGES.splice(idx, 1);
       renderAdminLists();
+      renderPackages();
     }
 
     async function adminFreeSlot(dateKey, slot) {
-      const actionKey = `admin_cancel_${dateKey}_${slot}`;
+      const actionKey = `free_${dateKey}_${slot}`;
       pendingSyncActions.add(actionKey);
 
       removeBookingFromMemory(dateKey, slot);
@@ -2557,6 +2648,45 @@
         }
       } finally {
         pendingSyncActions.delete(actionKey);
+      }
+    }
+
+    async function testAdminWhatsApp() {
+      const btn = document.getElementById('btnTestWa');
+      const testPhone = (document.getElementById('adminWaTestPhone').value || '').replace(/\D/g, '');
+      if (testPhone.length < 10) {
+        showModal("⚠️ Escribe arriba un número de WhatsApp de 10 dígitos (distinto al celular vinculado de la barbería) para enviarte la prueba.");
+        document.getElementById('adminWaTestPhone').focus();
+        return;
+      }
+
+      const payload = {
+        provider: document.getElementById('adminWaProvider').value,
+        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
+        token: document.getElementById('adminWaToken').value.trim(),
+        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
+      };
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando y enviando...`;
+
+      try {
+        const res = await fetch('/api/admin/test-whatsapp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ whatsappConfig: payload, testPhone })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showModal(`✅ ¡Configuración guardada y WhatsApp de prueba enviado al ${testPhone}! Revisa tus mensajes.`);
+        } else {
+          showModal(`⚠️ No se pudo enviar el WhatsApp: ${data.error || 'Verifica tu Instance ID (ej. instance198385), Token y que tu instancia en UltraMsg esté en estado Authenticated.'}`);
+        }
+      } catch (e) {
+        showModal("⚠️ Error de conexión con el servidor al probar WhatsApp.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba`;
       }
     }
 
