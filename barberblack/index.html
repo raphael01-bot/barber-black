@@ -2027,7 +2027,20 @@
         if (isAutoExpired) {
           showModal("El tiempo de confirmación expiró sin respuesta. Tu horario ha sido liberado automáticamente.");
         } else {
-          showModal("Tu cita ha sido cancelada y el horario quedó libre nuevamente en la agenda.");
+          const slotLabel = booking.secondarySlot
+            ? `${booking.timeSlot} y ${booking.secondarySlot}`
+            : booking.timeSlot;
+          const cancelMsg =
+            `🦁 *CITA CANCELADA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
+            `Hola, te aviso que he cancelado mi cita:\n` +
+            `👤 *Cliente:* ${booking.clientName}\n` +
+            `📅 *Fecha:* ${booking.dateLabel || booking.dateRaw}\n` +
+            `⏰ *Hora liberada:* ${slotLabel}\n` +
+            `✂️ *Servicios:* ${booking.servicesList}`;
+          const waCancelUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(cancelMsg)}`;
+
+          showModal("Tu cita ha sido cancelada y el horario quedó libre. Te redirigimos al WhatsApp del barbero para avisarle.");
+          window.open(waCancelUrl, '_blank');
         }
       };
 
@@ -2726,27 +2739,33 @@
     }
 
     async function saveAdminChanges() {
-      const newCatalog = { services: SERVICES, packages: PACKAGES };
-      BANK_INFO = {
-        bankName: document.getElementById('adminBankName').value.trim() || 'No configurado',
-        accountHolder: document.getElementById('adminBankHolder').value.trim() || 'The Black Lion',
-        accountNumber: document.getElementById('adminBankAccount').value.trim() || 'Pendiente por configurar'
-      };
-      const whatsappConfigPayload = {
-        provider: document.getElementById('adminWaProvider').value,
-        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
-        token: document.getElementById('adminWaToken').value.trim(),
-        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
-      };
-
-      safeStorageSet('blacklion_catalog', JSON.stringify(newCatalog));
-      safeStorageSet('blacklion_paused_days', JSON.stringify(pausedDays));
-      safeStorageSet('blacklion_bank_info', JSON.stringify(BANK_INFO));
-      safeStorageSet('blacklion_time_slots', JSON.stringify(TIME_SLOTS));
-      safeStorageSet('blacklion_daily_time_slots', JSON.stringify(DAILY_TIME_SLOTS));
+      const btn = document.getElementById('btnSaveAdminAll');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Guardando cambios...</span>`;
+      }
 
       try {
-        await fetch('/api/admin/save', {
+        const newCatalog = { services: SERVICES, packages: PACKAGES };
+        BANK_INFO = {
+          bankName: document.getElementById('adminBankName').value.trim() || 'No configurado',
+          accountHolder: document.getElementById('adminBankHolder').value.trim() || 'The Black Lion',
+          accountNumber: document.getElementById('adminBankAccount').value.trim() || 'Pendiente por configurar'
+        };
+        const whatsappConfigPayload = {
+          provider: document.getElementById('adminWaProvider').value,
+          instanceId: document.getElementById('adminWaInstanceId').value.trim(),
+          token: document.getElementById('adminWaToken').value.trim(),
+          webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
+        };
+
+        safeStorageSet('blacklion_catalog', JSON.stringify(newCatalog));
+        safeStorageSet('blacklion_paused_days', JSON.stringify(pausedDays));
+        safeStorageSet('blacklion_bank_info', JSON.stringify(BANK_INFO));
+        safeStorageSet('blacklion_time_slots', JSON.stringify(TIME_SLOTS));
+        safeStorageSet('blacklion_daily_time_slots', JSON.stringify(DAILY_TIME_SLOTS));
+
+        const res = await fetch('/api/admin/save', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2758,23 +2777,34 @@
             whatsappConfig: whatsappConfigPayload
           })
         });
+
+        if (!res.ok) {
+          throw new Error('Error al guardar en el servidor');
+        }
+
+        updateBankDetailsUI();
+        updateHeaderHoursBadge();
+        renderServices();
+        renderPackages();
+        renderDays();
+        renderTimeSlots();
+        updateSummaryUI();
+        closeAdminModal();
+        showModal("¡Cambios guardados y sincronizados en tiempo real para todos los clientes!");
       } catch (e) {
         if (socket && socket.connected) {
-          socket.emit('updateCatalog', newCatalog);
+          socket.emit('updateCatalog', { services: SERVICES, packages: PACKAGES });
           socket.emit('updatePausedDays', pausedDays);
           socket.emit('updateBankInfo', BANK_INFO);
         }
+        closeAdminModal();
+        showModal("¡Cambios aplicados! Si tardan unos segundos, recarga para verificar.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>Guardar Todos los Cambios</span>`;
+        }
       }
-
-      updateBankDetailsUI();
-      updateHeaderHoursBadge();
-      renderServices();
-      renderPackages();
-      renderDays();
-      renderTimeSlots();
-      updateSummaryUI();
-      closeAdminModal();
-      showModal("¡Cambios guardados y sincronizados en tiempo real para todos los clientes!");
     }
 
     loadCatalogLocal();
