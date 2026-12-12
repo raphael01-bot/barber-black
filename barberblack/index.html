@@ -203,7 +203,7 @@
 
       <!-- PASO 1: DÍA -->
       <div class="space-y-2">
-        <label class="text-xs font-bold text-zinc-300 block">1. Elige el Día (Lun - Sáb):</label>
+        <label class="text-xs font-bold text-zinc-300 block">1. Elige el Día (Lun - Dom):</label>
         <div id="daysContainer" class="flex gap-2 overflow-x-auto pb-2"></div>
       </div>
 
@@ -1273,22 +1273,18 @@
       const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
       let d = new Date();
-      let added = 0;
-      while (added < 7) {
-        if (d.getDay() !== 0) {
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth() + 1).padStart(2, '0');
-          const dd = String(d.getDate()).padStart(2, '0');
-          const raw = `${yyyy}-${mm}-${dd}`;
-          days.push({
-            raw: raw,
-            dayName: dayNames[d.getDay()],
-            dayNum: d.getDate(),
-            month: monthNames[d.getMonth()],
-            fullLabel: `${dayNames[d.getDay()]} ${d.getDate()} ${monthNames[d.getMonth()]}`
-          });
-          added++;
-        }
+      for (let i = 0; i < 7; i++) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const raw = `${yyyy}-${mm}-${dd}`;
+        days.push({
+          raw: raw,
+          dayName: dayNames[d.getDay()],
+          dayNum: d.getDate(),
+          month: monthNames[d.getMonth()],
+          fullLabel: `${dayNames[d.getDay()]} ${d.getDate()} ${monthNames[d.getMonth()]}`
+        });
         d.setDate(d.getDate() + 1);
       }
       return days;
@@ -2039,8 +2035,12 @@
             `✂️ *Servicios:* ${booking.servicesList}`;
           const waCancelUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(cancelMsg)}`;
 
-          showModal("Tu cita ha sido cancelada y el horario quedó libre. Te redirigimos al WhatsApp del barbero para avisarle.");
-          window.open(waCancelUrl, '_blank');
+          showWhatsAppActionModal(
+            "Tu cita ha sido cancelada y el horario quedó libre. Toca el botón verde para avisarle por WhatsApp al barbero:",
+            waCancelUrl,
+            "Avisar Cancelación por WhatsApp"
+          );
+          openWhatsAppRedirect(waCancelUrl);
         }
       };
 
@@ -2227,12 +2227,45 @@
         checkAndRenderMyActiveBooking();
 
         btn.innerHTML = `<i class="fa-brands fa-whatsapp text-lg sm:text-xl"></i> <span>Confirmar Cita por WhatsApp</span>`;
-        window.open(whatsappUrl, '_blank');
+        showWhatsAppActionModal(
+          "¡Tu horario ya quedó apartado! Abriendo WhatsApp para enviar tu comprobante al barbero...",
+          whatsappUrl,
+          "Enviar Cita por WhatsApp Ahora"
+        );
+        openWhatsAppRedirect(whatsappUrl);
       } catch (err) {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-brands fa-whatsapp text-lg sm:text-xl"></i> <span>Confirmar Cita por WhatsApp</span>`;
-        showModal("Error de conexión con el servidor. Verifica tu internet e intenta nuevamente.");
+        showModal("Error de conexión al apartar la cita. Verifica tu internet e intenta de nuevo.");
       }
+    }
+
+    function openWhatsAppRedirect(url) {
+      const isIOSorMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+      if (isIOSorMobile) {
+        setTimeout(() => {
+          window.location.assign(url);
+        }, 250);
+      } else {
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win || win.closed || typeof win.closed === 'undefined') {
+          window.location.assign(url);
+        }
+      }
+    }
+
+    function showWhatsAppActionModal(msg, waUrl, btnLabel) {
+      document.getElementById('modalMessage').innerText = msg;
+      document.getElementById('modalButtonsBox').innerHTML = `
+        <div class="w-full space-y-2">
+          <a href="${waUrl}" target="_blank" rel="noopener" onclick="closeModal()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+            <i class="fa-brands fa-whatsapp text-base"></i>
+            <span>${btnLabel || 'Abrir WhatsApp Ahora'}</span>
+          </a>
+          <button type="button" onclick="closeModal()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs">Cerrar</button>
+        </div>
+      `;
+      document.getElementById('customModal').classList.remove('hidden');
     }
 
     function showModal(msg) {
