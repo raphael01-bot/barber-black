@@ -2500,100 +2500,62 @@
       allCandidateSlots.forEach(slot => {
         const isEnabled = activeList.includes(slot);
         container.innerHTML += `
-          <button type="button" onclick="adminToggleTimeSlot('${slot}')" class="py-2.5 px-2.5 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-between ${
+          <div class="rounded-xl border transition-all flex items-center justify-between overflow-hidden ${
             isEnabled
-              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
-              : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+              : 'bg-zinc-900 border-zinc-800 text-zinc-500'
           }">
-            <span class="${isEnabled ? '' : 'line-through'}">${slot}</span>
-            <i class="fa-solid ${isEnabled ? 'fa-toggle-on text-emerald-400 text-sm' : 'fa-toggle-off text-zinc-600 text-sm'}"></i>
-          </button>
+            <button type="button" onclick="adminToggleTimeSlot('${slot}')" class="flex-1 py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-between gap-1 hover:bg-white/5 transition-all" title="${isEnabled ? 'Desactivar en este día' : 'Activar en este día'}">
+              <span class="${isEnabled ? '' : 'line-through'} truncate">${slot}</span>
+              <i class="fa-solid ${isEnabled ? 'fa-toggle-on text-emerald-400 text-sm' : 'fa-toggle-off text-zinc-600 text-sm'} shrink-0"></i>
+            </button>
+            <button type="button" onclick="adminDeleteTimeSlot('${slot}')" class="py-2.5 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/20 border-l border-zinc-800/80 transition-all shrink-0" title="Borrar esta hora definitivamente">
+              <i class="fa-solid fa-trash-can text-[11px]"></i>
+            </button>
+          </div>
         `;
       });
     }
 
-    async function persistAdminTimeSlotsImmediate() {
-      safeStorageSet('blacklion_time_slots', JSON.stringify(TIME_SLOTS));
-      safeStorageSet('blacklion_daily_time_slots', JSON.stringify(DAILY_TIME_SLOTS));
-      safeStorageSet('blacklion_known_slots', JSON.stringify(KNOWN_CUSTOM_SLOTS));
-
-      renderAdminTimeSlotsManager();
-      updateHeaderHoursBadge();
-      renderExtraGuestsUI();
-      renderTimeSlots();
-      updateSummaryUI();
-
-      pendingSyncActions.add('time_slots_sync');
-      const indicator = document.getElementById('slotsSyncIndicator');
-      if (indicator) {
-        indicator.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`;
-        indicator.className = "text-[10px] text-amber-400 font-semibold";
-        indicator.classList.remove('hidden');
-      }
-
-      try {
-        const res = await fetch('/api/admin/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            timeSlots: TIME_SLOTS,
-            dailyTimeSlots: DAILY_TIME_SLOTS
-          })
-        });
-        if (res.ok && indicator) {
-          indicator.innerHTML = `<i class="fa-solid fa-check"></i> Guardado`;
-          indicator.className = "text-[10px] text-emerald-400 font-semibold";
-          setTimeout(() => indicator.classList.add('hidden'), 2000);
-        }
-      } catch (e) {} finally {
-        pendingSyncActions.delete('time_slots_sync');
-      }
-    }
-
-    async function adminToggleTimeSlot(slot) {
+    async function adminDeleteTimeSlot(slot) {
       const daySelect = document.getElementById('adminScheduleDaySelect');
       const targetDay = daySelect ? daySelect.value : 'ALL';
 
       if (targetDay === 'ALL') {
-        const idx = TIME_SLOTS.indexOf(slot);
-        if (idx > -1) {
-          if (TIME_SLOTS.length <= 1) {
-            showModal("Debe quedar al menos 1 horario activo.");
-            return;
-          }
-          TIME_SLOTS.splice(idx, 1);
-        } else {
-          TIME_SLOTS = sortSlotsChronologically([...TIME_SLOTS, slot]);
+        if (TIME_SLOTS.includes(slot) && TIME_SLOTS.length <= 1) {
+          showModal("Debe quedar al menos 1 horario activo en el horario general.");
+          return;
         }
+        TIME_SLOTS = TIME_SLOTS.filter(s => s !== slot);
+        KNOWN_CUSTOM_SLOTS = KNOWN_CUSTOM_SLOTS.filter(s => s !== slot);
+        Object.keys(DAILY_TIME_SLOTS).forEach(dKey => {
+          if (Array.isArray(DAILY_TIME_SLOTS[dKey])) {
+            const filtered = DAILY_TIME_SLOTS[dKey].filter(s => s !== slot);
+            if (filtered.length > 0) {
+              DAILY_TIME_SLOTS[dKey] = filtered;
+            }
+          }
+        });
       } else {
         let currentDayArr = Array.isArray(DAILY_TIME_SLOTS[targetDay]) && DAILY_TIME_SLOTS[targetDay].length > 0
           ? [...DAILY_TIME_SLOTS[targetDay]]
           : [...TIME_SLOTS];
 
-        const idx = currentDayArr.indexOf(slot);
-        if (idx > -1) {
-          if (currentDayArr.length <= 1) {
-            showModal("Debe quedar al menos 1 horario activo en ese día.");
-            return;
-          }
-          currentDayArr.splice(idx, 1);
-        } else {
-          currentDayArr = sortSlotsChronologically([...currentDayArr, slot]);
+        if (currentDayArr.includes(slot) && currentDayArr.length <= 1) {
+          showModal("Debe quedar al menos 1 horario activo en este día.");
+          return;
         }
-        DAILY_TIME_SLOTS[targetDay] = currentDayArr;
+        DAILY_TIME_SLOTS[targetDay] = currentDayArr.filter(s => s !== slot);
+
+        const stillUsedAnywhere = TIME_SLOTS.includes(slot) || Object.values(DAILY_TIME_SLOTS).some(arr => Array.isArray(arr) && arr.includes(slot));
+        if (!stillUsedAnywhere && !DEFAULT_TIME_SLOTS.includes(slot)) {
+          KNOWN_CUSTOM_SLOTS = KNOWN_CUSTOM_SLOTS.filter(s => s !== slot);
+        }
       }
 
       if (selectedTimeSlot === slot) {
         selectedTimeSlot = null;
       }
-      await persistAdminTimeSlotsImmediate();
-    }
-
-    async function adminResetDayToGeneralSchedule() {
-      const daySelect = document.getElementById('adminScheduleDaySelect');
-      const targetDay = daySelect ? daySelect.value : 'ALL';
-      if (targetDay === 'ALL') return;
-      delete DAILY_TIME_SLOTS[targetDay];
       renderAdminLists();
       await persistAdminTimeSlotsImmediate();
     }
