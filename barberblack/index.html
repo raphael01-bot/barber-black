@@ -43,13 +43,6 @@
     ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-track { background: #18181b; }
     ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
-    @keyframes pulseBorder {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.4); }
-      50% { box-shadow: 0 0 0 8px rgba(234, 179, 8, 0); }
-    }
-    .urgent-pulse {
-      animation: pulseBorder 2s infinite;
-    }
   </style>
 </head>
 <body class="min-h-screen pb-32 select-none">
@@ -84,16 +77,16 @@
 
   <main class="max-w-lg mx-auto px-3 sm:px-4 pt-3 sm:pt-4 space-y-5 sm:space-y-6">
 
-    <!-- TARJETA DE CITA ACTIVA Y CONFIRMACIÓN DE ASISTENCIA -->
-    <section id="activeBookingBanner" class="hidden bg-zinc-900 border-2 border-amber-500/50 rounded-2xl p-4 space-y-3 shadow-xl">
+    <!-- TARJETA DE CITA ACTIVA -->
+    <section id="activeBookingBanner" class="hidden bg-zinc-900 border-2 border-emerald-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-calendar-check text-base"></i>
           </div>
           <div>
-            <span id="bookingStatusBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">
-              Cita Reservada • Pendiente Confirmar
+            <span id="bookingStatusBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
+              ✓ Cita Reservada
             </span>
             <h3 id="myBookingName" class="text-sm font-bold text-white mt-0.5">Cliente</h3>
           </div>
@@ -109,21 +102,14 @@
         <p class="text-zinc-400"><i class="fa-solid fa-wallet text-amber-400 w-4"></i> Pago: <span id="myBookingPayment" class="text-zinc-200 font-semibold">Efectivo</span></p>
       </div>
 
-      <div id="reminderNoticeBox" class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <p id="reminderCountdownText" class="text-[11px] text-zinc-300 font-medium leading-snug">
-            <i class="fa-solid fa-bell text-amber-400 mr-1"></i>
-            1 hora antes recibirás aviso por WhatsApp y notificación; tendrás <strong>15 min</strong> para confirmar asistencia o el lugar se liberará automáticamente.
-          </p>
-          <button type="button" onclick="downloadCalendarReminder()" class="shrink-0 bg-zinc-900 hover:bg-zinc-800 border border-amber-500/40 text-amber-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all" title="Agregar alarma al Calendario del teléfono">
-            <i class="fa-regular fa-calendar-plus"></i>
-            <span>+ Calendario</span>
-          </button>
-        </div>
-
-        <button type="button" id="btnConfirmAttendance" onclick="confirmClientAttendance()" class="hidden w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all active:scale-95">
-          <i class="fa-solid fa-check-double"></i>
-          <span>¡CONFIRMAR MI ASISTENCIA AHORA!</span>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex items-center justify-between gap-2">
+        <p class="text-[11px] text-zinc-300 font-medium leading-snug">
+          <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i>
+          Tu lugar ya está apartado en la agenda. Te esperamos puntual en el local.
+        </p>
+        <button type="button" onclick="downloadCalendarReminder()" class="shrink-0 bg-zinc-900 hover:bg-zinc-800 border border-amber-500/40 text-amber-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all" title="Agregar recordatorio al Calendario del teléfono">
+          <i class="fa-regular fa-calendar-plus"></i>
+          <span>+ Calendario</span>
         </button>
       </div>
     </section>
@@ -296,7 +282,7 @@
         <input type="tel" id="clientPhone" placeholder="WhatsApp de contacto (10 dígitos)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
         <p class="text-[10px] text-zinc-400 flex items-center gap-1.5 pt-1">
           <i class="fa-brands fa-whatsapp text-emerald-400"></i>
-          <span>1 hora antes recibirás aviso por WhatsApp (y notificación en Android); tendrás 15 min para confirmar o se liberará tu lugar.</span>
+          <span>Al confirmar se apartará tu horario y se abrirá WhatsApp con tu comprobante listo para enviarlo al barbero.</span>
         </p>
       </div>
     </section>
@@ -347,7 +333,7 @@
         <button type="button" onclick="closeFindBookingModal()" class="text-zinc-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p class="text-xs text-zinc-300 leading-relaxed">
-        Ingresa el número de WhatsApp (10 dígitos) con el que agendaste para recuperar tu cita activa, confirmarla o cancelarla:
+        Ingresa el número de WhatsApp (10 dígitos) con el que agendaste para consultar o cancelar tu cita activa:
       </p>
       <input type="tel" id="lookupPhoneInput" placeholder="Tu número de 10 dígitos" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
       <div id="lookupResultBox" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs space-y-2"></div>
@@ -379,7 +365,7 @@
 
       <!-- LOGIN ADMIN -->
       <div id="adminLoginBox" class="space-y-3 py-2">
-        <p class="text-xs text-zinc-300 leading-relaxed">Ingresa tu clave de administrador para gestionar citas, pausar días, editar horarios, precios y WhatsApp automático:</p>
+        <p class="text-xs text-zinc-300 leading-relaxed">Ingresa tu clave de administrador para gestionar citas, pausar días, editar horarios, precios y cuenta bancaria:</p>
         <input type="password" id="adminPinInput" onkeydown="if(event.key==='Enter') verifyAdminPin()" placeholder="Clave de acceso (PIN)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-amber-400">
         <button type="button" onclick="verifyAdminPin()" class="w-full py-3 rounded-xl gold-gradient text-zinc-950 font-extrabold text-xs shadow-lg">
           Entrar al Panel
@@ -403,8 +389,8 @@
             <span>Precios</span>
           </button>
           <button type="button" id="adminTabBtn_config" onclick="switchAdminTab('config')" class="py-2 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all text-zinc-400 hover:text-white">
-            <i class="fa-brands fa-whatsapp text-xs"></i>
-            <span>Whats/Banco</span>
+            <i class="fa-solid fa-building-columns text-xs"></i>
+            <span>Banco</span>
           </button>
         </div>
 
@@ -413,7 +399,6 @@
 
           <!-- PESTAÑA 1: CITAS Y PAUSAR DÍAS -->
           <div id="adminTabPanel_citas" class="space-y-4">
-            <!-- PAUSAR / REANUDAR DÍAS DE SERVICIO (GUARDADO INSTANTÁNEO) -->
             <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
               <div class="flex items-center justify-between">
                 <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -429,7 +414,6 @@
               <div id="adminDaysList" class="space-y-2"></div>
             </div>
 
-            <!-- CITAS AGENDADAS DEL DÍA -->
             <div class="bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 space-y-2.5">
               <div class="flex items-center justify-between">
                 <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -455,7 +439,7 @@
                 </span>
               </div>
               <p class="text-[11px] text-zinc-400 leading-snug">
-                Elige "Todos los Días" o un día específico y toca cada hora para activarla o desactivarla al instante:
+                Elige "Todos los Días" o un día específico y toca cada hora para activarla/desactivarla o borrarla con el ícono rojo:
               </p>
               <select id="adminScheduleDaySelect" onchange="renderAdminTimeSlotsManager()" class="w-full bg-zinc-900 border border-amber-500/40 rounded-xl px-3 py-2.5 text-xs text-amber-300 font-bold focus:outline-none">
                 <option value="ALL">🌐 Aplicar a Todos los Días (Horario General)</option>
@@ -506,31 +490,8 @@
             </div>
           </div>
 
-          <!-- PESTAÑA 4: WHATSAPP AUTOMÁTICO Y CUENTA BANCARIA -->
+          <!-- PESTAÑA 4: CUENTA BANCARIA -->
           <div id="adminTabPanel_config" class="hidden space-y-4">
-            <div class="bg-zinc-950 p-3.5 rounded-xl border border-emerald-500/30 space-y-2.5">
-              <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                <i class="fa-brands fa-whatsapp"></i> WhatsApp Automático (1h antes)
-              </h4>
-              <p class="text-[11px] text-zinc-400 leading-snug">
-                Conecta tu cuenta de <strong>UltraMsg</strong> o <strong>CallMeBot</strong> para enviar recordatorios automáticos a iPhone y Android:
-              </p>
-              <div class="space-y-2">
-                <select id="adminWaProvider" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                  <option value="ultramsg">UltraMsg (Recomendado iOS/Android)</option>
-                  <option value="callmebot">CallMeBot API</option>
-                  <option value="custom">Webhook Personalizado (POST JSON)</option>
-                </select>
-                <input type="text" id="adminWaInstanceId" placeholder="UltraMsg Instance ID (ej. instance198385)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                <input type="password" id="adminWaToken" placeholder="Token / API Key de WhatsApp" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                <input type="text" id="adminWaWebhookUrl" placeholder="URL Webhook (solo si eliges Webhook Personalizado)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                <input type="tel" id="adminWaTestPhone" placeholder="Número de prueba (10 dígitos, distinto al dueño)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                <button type="button" onclick="testAdminWhatsApp()" id="btnTestWa" class="w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5">
-                  <i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba
-                </button>
-              </div>
-            </div>
-
             <div class="bg-zinc-950 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
               <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
                 <i class="fa-solid fa-building-columns"></i> Cuenta Bancaria (Transferencias)
@@ -610,8 +571,6 @@
     let cloudBookings = {};
     let pausedDays = [];
     let isInitialSyncDone = false;
-    let reminderInterval = null;
-    let pushNotifiedForCurrentBooking = false;
     let memoryFallbackStorage = {};
     const pendingSyncActions = new Set();
 
@@ -842,44 +801,6 @@
     function getSecondarySlotIfNeeded() {
       if (getRequiredSlotsCount() < 2 || !selectedTimeSlot) return null;
       return getConsecutiveSlotFor(selectedTimeSlot, selectedDate ? selectedDate.raw : null);
-    }
-
-    function urlBase64ToUint8Array(base64String) {
-      const padding = '='.repeat((4 - base64String.length % 4) % 4);
-      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-      const rawData = window.atob(base64);
-      const outputArray = new Uint8Array(rawData.length);
-      for (let i = 0; i < rawData.length; ++i) {
-        outputArray[i] = rawData.charCodeAt(i);
-      }
-      return outputArray;
-    }
-
-    async function subscribeDeviceToWebPush() {
-      try {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
-        if ('Notification' in window && Notification.permission === 'default') {
-          await Notification.requestPermission();
-        }
-        if ('Notification' in window && Notification.permission !== 'granted') return null;
-
-        const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          const keyRes = await fetch('/api/vapid-public-key');
-          if (!keyRes.ok) return null;
-          const { publicKey } = await keyRes.json();
-          if (!publicKey) return null;
-
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(publicKey)
-          });
-        }
-        return sub ? sub.toJSON() : null;
-      } catch (e) {
-        return null;
-      }
     }
 
     function parseAppointmentDateTime(dateRaw, timeSlot) {
@@ -1777,7 +1698,6 @@
                 servicesList: item.servicesList || 'Servicios reservados',
                 paymentMethod: item.paymentMethod || 'Efectivo',
                 confirmed: !!item.confirmed,
-                isLastMinute: !!item.isLastMinute,
                 createdAt: item.createdAt || Date.now()
               };
               break;
@@ -1796,15 +1716,14 @@
       saveMyActiveBookingRecord(foundBooking);
       checkAndRenderMyActiveBooking();
       closeFindBookingModal();
-      showModal(`¡Cita encontrada a nombre de ${foundBooking.clientName} para el ${foundBooking.dateRaw} a las ${foundBooking.timeSlot}! Ya puedes confirmarla o cancelarla desde la tarjeta superior.`);
+      showModal(`¡Cita encontrada a nombre de ${foundBooking.clientName} para el ${foundBooking.dateRaw} a las ${foundBooking.timeSlot}! Puedes consultarla o cancelarla desde la tarjeta superior.`);
     }
 
-    async function checkAndRenderMyActiveBooking() {
+    function checkAndRenderMyActiveBooking() {
       const banner = document.getElementById('activeBookingBanner');
       const savedBooking = loadMyActiveBookingRecord();
       if (!savedBooking) {
         banner.classList.add('hidden');
-        if (reminderInterval) clearInterval(reminderInterval);
         return;
       }
 
@@ -1814,15 +1733,18 @@
       if (isInitialSyncDone && !serverEntry) {
         clearMyActiveBookingRecord();
         banner.classList.add('hidden');
-        if (reminderInterval) clearInterval(reminderInterval);
         return;
       }
 
-      if (serverEntry && typeof serverEntry === 'object') {
-        if (serverEntry.confirmed) savedBooking.confirmed = true;
-        if (serverEntry.isLastMinute) savedBooking.isLastMinute = true;
-        if (serverEntry.createdAt) savedBooking.createdAt = serverEntry.createdAt;
-        if (serverEntry.secondarySlot) savedBooking.secondarySlot = serverEntry.secondarySlot;
+      const apptDate = parseAppointmentDateTime(savedBooking.dateRaw, savedBooking.timeSlot);
+      if (Date.now() > apptDate.getTime() + 60 * 60 * 1000) {
+        clearMyActiveBookingRecord();
+        banner.classList.add('hidden');
+        return;
+      }
+
+      if (serverEntry && typeof serverEntry === 'object' && serverEntry.secondarySlot) {
+        savedBooking.secondarySlot = serverEntry.secondarySlot;
         saveMyActiveBookingRecord(savedBooking);
       }
 
@@ -1834,93 +1756,6 @@
       document.getElementById('myBookingDateTime').innerText = `${savedBooking.dateLabel} • ${slotDisplay}`;
       document.getElementById('myBookingServices').innerText = savedBooking.servicesList;
       document.getElementById('myBookingPayment').innerText = savedBooking.paymentMethod || 'Efectivo';
-
-      updateReminderStateUI(savedBooking);
-      if (reminderInterval) clearInterval(reminderInterval);
-      reminderInterval = setInterval(() => {
-        const latest = loadMyActiveBookingRecord();
-        if (latest) updateReminderStateUI(latest);
-      }, 10000);
-    }
-
-    function updateReminderStateUI(booking) {
-      const badge = document.getElementById('bookingStatusBadge');
-      const countdownText = document.getElementById('reminderCountdownText');
-      const btnConfirmAtt = document.getElementById('btnConfirmAttendance');
-      const banner = document.getElementById('activeBookingBanner');
-
-      if (booking.confirmed) {
-        badge.innerText = "✓ ASISTENCIA CONFIRMADA";
-        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300";
-        countdownText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ¡Gracias! Tu asistencia está confirmada. Te esperamos puntual en The Black Lion.`;
-        btnConfirmAtt.classList.add('hidden');
-        banner.classList.remove('urgent-pulse');
-        return;
-      }
-
-      const apptDate = parseAppointmentDateTime(booking.dateRaw, booking.timeSlot);
-      const now = new Date();
-      const diffMs = apptDate.getTime() - now.getTime();
-      const diffMins = Math.floor(diffMs / 60000);
-
-      if (booking.isLastMinute) {
-        const deadlineMs = Math.min(apptDate.getTime(), (booking.createdAt || now.getTime()) + 10 * 60 * 1000);
-        const minsLeftToConfirm = Math.max(0, Math.ceil((deadlineMs - now.getTime()) / 60000));
-
-        if (now.getTime() >= deadlineMs) {
-          cancelMyBooking(true);
-          return;
-        }
-
-        badge.innerText = "⚡ RESERVA PRÓXIMA • CONFIRMA EN 10 MIN";
-        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500 text-zinc-950 animate-pulse";
-        countdownText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i> Agendaste con menos de 1 hora. Sé puntual y confirma en menos de <strong>${minsLeftToConfirm} min</strong> o tu lugar se liberará automáticamente:`;
-        btnConfirmAtt.classList.remove('hidden');
-        banner.classList.add('urgent-pulse');
-        return;
-      }
-
-      if (diffMins <= 60 && diffMins > 45) {
-        const minsLeftToConfirm = diffMins - 45;
-        badge.innerText = "⚠️ CONFIRMA TU ASISTENCIA AHORA";
-        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-500 text-white animate-pulse";
-        countdownText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i> Faltan <strong>${diffMins} min</strong> para tu cita. Tienes <strong>${minsLeftToConfirm} min</strong> para confirmar o se liberará el horario:`;
-        btnConfirmAtt.classList.remove('hidden');
-        banner.classList.add('urgent-pulse');
-
-        if (!pushNotifiedForCurrentBooking) {
-          pushNotifiedForCurrentBooking = true;
-          triggerBrowserNotification(booking);
-        }
-      } else if (diffMins <= 45 && diffMins > -30) {
-        cancelMyBooking(true);
-      } else if (diffMins > 60) {
-        badge.innerText = "Cita Reservada • Pendiente Confirmar";
-        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300";
-        countdownText.innerHTML = `<i class="fa-solid fa-bell text-amber-400 mr-1"></i> 1 hora antes de tu cita recibirás aviso por WhatsApp (y notificación en Android) para confirmar tu asistencia.`;
-        btnConfirmAtt.classList.add('hidden');
-        banner.classList.remove('urgent-pulse');
-      } else {
-        clearMyActiveBookingRecord();
-        document.getElementById('activeBookingBanner').classList.add('hidden');
-      }
-    }
-
-    function triggerBrowserNotification(booking) {
-      const title = "🦁 ¡Confirma tu cita! - The Black Lion";
-      const body = `Hola ${booking.clientName}, tu cita de las ${booking.timeSlot} es en 1 hora. Tienes 15 minutos para confirmar asistencia o el lugar se liberará.`;
-      try {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-          navigator.serviceWorker.controller.postMessage({
-            type: 'SHOW_APPT_NOTIFICATION',
-            title: title,
-            body: body,
-            tag: `blacklion-${booking.dateRaw}-${booking.timeSlot}`
-          });
-        } else if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(title, { body });
-        }
-      } catch (e) {}
     }
 
     function downloadCalendarReminder() {
@@ -1941,12 +1776,12 @@
         `DTSTART:${fmt(start)}`,
         `DTEND:${fmt(end)}`,
         `SUMMARY:Cita en The Black Lion Barber Shop (${booking.timeSlot})`,
-        `DESCRIPTION:Servicios: ${booking.servicesList}. Recuerda confirmar asistencia 1 hora antes en la web.`,
+        `DESCRIPTION:Servicios: ${booking.servicesList}.`,
         'LOCATION:Av. Oceano de las Tempestades Mz. 44 Lt. 5, Col. Selene, Tlahuac, CDMX',
         'BEGIN:VALARM',
         'TRIGGER:-PT60M',
         'ACTION:DISPLAY',
-        'DESCRIPTION:Tu cita en The Black Lion es en 1 hora. ¡Confirma tu asistencia!',
+        'DESCRIPTION:Tu cita en The Black Lion Barber Shop es en 1 hora.',
         'END:VALARM',
         'END:VEVENT',
         'END:VCALENDAR'
@@ -1963,26 +1798,7 @@
       URL.revokeObjectURL(url);
     }
 
-    async function confirmClientAttendance() {
-      const booking = loadMyActiveBookingRecord();
-      if (!booking) return;
-
-      booking.confirmed = true;
-      saveMyActiveBookingRecord(booking);
-      updateReminderStateUI(booking);
-
-      try {
-        await fetch('/api/confirm-attendance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dateRaw: booking.dateRaw, timeSlot: booking.timeSlot })
-        });
-      } catch (e) {}
-
-      showModal("¡Asistencia confirmada! Tu lugar está 100% asegurado en The Black Lion Barber Shop.");
-    }
-
-    async function cancelMyBooking(isAutoExpired = false) {
+    async function cancelMyBooking() {
       const booking = loadMyActiveBookingRecord();
       if (!booking) return;
 
@@ -1992,7 +1808,6 @@
 
         clearMyActiveBookingRecord();
         document.getElementById('activeBookingBanner').classList.add('hidden');
-        if (reminderInterval) clearInterval(reminderInterval);
 
         removeBookingFromMemory(booking.dateRaw, booking.timeSlot);
         renderTimeSlots();
@@ -2004,7 +1819,7 @@
             body: JSON.stringify({
               dateRaw: booking.dateRaw,
               timeSlot: booking.timeSlot,
-              reason: isAutoExpired ? 'timeout' : 'user'
+              reason: 'user'
             })
           });
           const data = await res.json();
@@ -2020,38 +1835,30 @@
           pendingSyncActions.delete(actionKey);
         }
 
-        if (isAutoExpired) {
-          showModal("El tiempo de confirmación expiró sin respuesta. Tu horario ha sido liberado automáticamente.");
-        } else {
-          const slotLabel = booking.secondarySlot
-            ? `${booking.timeSlot} y ${booking.secondarySlot}`
-            : booking.timeSlot;
-          const cancelMsg =
-            `🦁 *CITA CANCELADA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
-            `Hola, te aviso que he cancelado mi cita:\n` +
-            `👤 *Cliente:* ${booking.clientName}\n` +
-            `📅 *Fecha:* ${booking.dateLabel || booking.dateRaw}\n` +
-            `⏰ *Hora liberada:* ${slotLabel}\n` +
-            `✂️ *Servicios:* ${booking.servicesList}`;
-          const waCancelUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(cancelMsg)}`;
+        const slotLabel = booking.secondarySlot
+          ? `${booking.timeSlot} y ${booking.secondarySlot}`
+          : booking.timeSlot;
+        const cancelMsg =
+          `🦁 *CITA CANCELADA - THE BLACK LION BARBER SHOP* 🦁\n\n` +
+          `Hola, te aviso que he cancelado mi cita:\n` +
+          `👤 *Cliente:* ${booking.clientName}\n` +
+          `📅 *Fecha:* ${booking.dateLabel || booking.dateRaw}\n` +
+          `⏰ *Hora liberada:* ${slotLabel}\n` +
+          `✂️ *Servicios:* ${booking.servicesList}`;
+        const waCancelUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(cancelMsg)}`;
 
-          showWhatsAppActionModal(
-            "Tu cita ha sido cancelada y el horario quedó libre. Toca el botón verde para avisarle por WhatsApp al barbero:",
-            waCancelUrl,
-            "Avisar Cancelación por WhatsApp"
-          );
-          openWhatsAppRedirect(waCancelUrl);
-        }
+        showWhatsAppActionModal(
+          "Tu cita ha sido cancelada y el horario quedó libre. Toca el botón verde para avisarle por WhatsApp al barbero:",
+          waCancelUrl,
+          "Avisar Cancelación por WhatsApp"
+        );
+        openWhatsAppRedirect(waCancelUrl);
       };
 
-      if (isAutoExpired) {
-        await executeCancel();
-      } else {
-        showConfirmDialog(
-          `¿Seguro que deseas cancelar tu cita del ${booking.dateLabel} a las ${booking.timeSlot}?`,
-          executeCancel
-        );
-      }
+      showConfirmDialog(
+        `¿Seguro que deseas cancelar tu cita del ${booking.dateLabel} a las ${booking.timeSlot}?`,
+        executeCancel
+      );
     }
 
     async function confirmAppointment() {
@@ -2142,8 +1949,6 @@
         });
       }
 
-      const pushSubscription = await subscribeDeviceToWebPush();
-
       try {
         const response = await fetch('/api/book', {
           method: 'POST',
@@ -2156,8 +1961,7 @@
             clientName: name,
             clientPhone: phone,
             servicesList: itemsText.map(i => i.replace('• ', '')).join(', '),
-            paymentMethod: selectedPayment,
-            pushSubscription: pushSubscription
+            paymentMethod: selectedPayment
           })
         });
 
@@ -2177,9 +1981,6 @@
 
         consumeOneChance();
 
-        const apptDate = parseAppointmentDateTime(selectedDate.raw, selectedTimeSlot);
-        const isLastMinute = (apptDate.getTime() - Date.now()) < 60 * 60 * 1000;
-
         const myBookingObj = {
           dateRaw: selectedDate.raw,
           dateLabel: selectedDate.fullLabel,
@@ -2189,12 +1990,10 @@
           clientPhone: phone,
           servicesList: itemsText.map(i => i.replace('• ', '')).join(', '),
           paymentMethod: selectedPayment,
-          confirmed: false,
-          isLastMinute: isLastMinute,
+          confirmed: true,
           createdAt: Date.now()
         };
         saveMyActiveBookingRecord(myBookingObj);
-        pushNotifiedForCurrentBooking = false;
 
         const slotWhatsAppLabel = secondarySlot
           ? `${selectedTimeSlot} y ${secondarySlot} (1h 30m)`
@@ -2212,10 +2011,7 @@
           `⏰ *Hora Titular:* ${slotWhatsAppLabel}\n` +
           `💳 *Método de Pago:* ${selectedPayment}\n\n` +
           `✂️ *Servicios Seleccionados:*\n${itemsText.join('\n')}\n\n` +
-          `💰 *Total Estimado:* $${total} MXN\n\n` +
-          (isLastMinute
-            ? `⚡ _Cita próxima (<1h): confirmar asistencia en la web en menos de 10 min._`
-            : `🔔 _Recordatorio automático programado 1 hora antes para confirmar asistencia._`);
+          `💰 *Total Estimado:* $${total} MXN`;
 
         const whatsappUrl = `https://wa.me/${BARBER_PHONE}?text=${encodeURIComponent(message)}`;
 
@@ -2228,7 +2024,7 @@
 
         btn.innerHTML = `<i class="fa-brands fa-whatsapp text-lg sm:text-xl"></i> <span>Confirmar Cita por WhatsApp</span>`;
         showWhatsAppActionModal(
-          "¡Tu horario ya quedó apartado! Abriendo WhatsApp para enviar tu comprobante al barbero...",
+          "¡Tu horario ya quedó apartado! Abriendo WhatsApp para enviar tu mensaje al barbero...",
           whatsappUrl,
           "Enviar Cita por WhatsApp Ahora"
         );
@@ -2329,18 +2125,6 @@
         document.getElementById('adminContentBox').classList.remove('hidden');
         switchAdminTab('citas');
         await fetchServerState();
-        try {
-          const adminRes = await fetch('/api/admin/state?_=' + Date.now(), { cache: 'no-store' });
-          if (adminRes.ok) {
-            const adminData = await adminRes.json();
-            if (adminData && adminData.whatsappConfig) {
-              document.getElementById('adminWaProvider').value = adminData.whatsappConfig.provider || 'ultramsg';
-              document.getElementById('adminWaInstanceId').value = adminData.whatsappConfig.instanceId || '';
-              document.getElementById('adminWaToken').value = adminData.whatsappConfig.token || '';
-              document.getElementById('adminWaWebhookUrl').value = adminData.whatsappConfig.webhookUrl || '';
-            }
-          }
-        } catch (e) {}
         renderAdminLists();
       } else {
         showModal("Clave incorrecta. Intenta de nuevo.");
@@ -2447,14 +2231,13 @@
             const cName = (typeof item === 'object' && item.clientName) ? item.clientName : 'Cliente';
             const cPhone = (typeof item === 'object' && item.clientPhone) ? item.clientPhone : '';
             const cPay = (typeof item === 'object' && item.paymentMethod) ? item.paymentMethod : 'Efectivo';
-            const cConfirmed = (typeof item === 'object' && item.confirmed);
             const isCont = (typeof item === 'object' && item.isContinuation);
 
             totalBookingsCount++;
             bList.innerHTML += `
               <div class="flex items-center justify-between bg-zinc-900 px-3 py-2.5 rounded-xl border ${isCont ? 'border-zinc-800/60 opacity-85' : 'border-zinc-800'}">
                 <div class="space-y-0.5 min-w-0 pr-2">
-                  <span class="text-white font-bold block truncate">${dateKey} • ${slot} ${cConfirmed ? '<span class="text-emerald-400 text-[10px]">(✓ Confirmada)</span>' : '<span class="text-amber-400 text-[10px]">(Pendiente)</span>'}</span>
+                  <span class="text-white font-bold block truncate">${dateKey} • ${slot} <span class="text-emerald-400 text-[10px]">(✓ Agendada)</span></span>
                   <span class="text-[11px] text-zinc-400 block truncate">${cName} ${cPhone ? `(${cPhone})` : ''} • ${cPay}</span>
                 </div>
                 <button type="button" onclick="adminFreeSlot('${dateKey}', '${slot}')" class="shrink-0 text-rose-400 hover:text-rose-300 font-bold text-[11px] bg-rose-500/15 border border-rose-500/30 px-2.5 py-1.5 rounded-lg">
@@ -2515,6 +2298,93 @@
           </div>
         `;
       });
+    }
+
+    async function persistAdminTimeSlotsImmediate() {
+      safeStorageSet('blacklion_time_slots', JSON.stringify(TIME_SLOTS));
+      safeStorageSet('blacklion_daily_time_slots', JSON.stringify(DAILY_TIME_SLOTS));
+      safeStorageSet('blacklion_known_slots', JSON.stringify(KNOWN_CUSTOM_SLOTS));
+
+      renderAdminTimeSlotsManager();
+      updateHeaderHoursBadge();
+      renderExtraGuestsUI();
+      renderTimeSlots();
+      updateSummaryUI();
+
+      pendingSyncActions.add('time_slots_sync');
+      const indicator = document.getElementById('slotsSyncIndicator');
+      if (indicator) {
+        indicator.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`;
+        indicator.className = "text-[10px] text-amber-400 font-semibold";
+        indicator.classList.remove('hidden');
+      }
+
+      try {
+        const res = await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            timeSlots: TIME_SLOTS,
+            dailyTimeSlots: DAILY_TIME_SLOTS
+          })
+        });
+        if (res.ok && indicator) {
+          indicator.innerHTML = `<i class="fa-solid fa-check"></i> Guardado`;
+          indicator.className = "text-[10px] text-emerald-400 font-semibold";
+          setTimeout(() => indicator.classList.add('hidden'), 2000);
+        }
+      } catch (e) {} finally {
+        pendingSyncActions.delete('time_slots_sync');
+      }
+    }
+
+    async function adminToggleTimeSlot(slot) {
+      const daySelect = document.getElementById('adminScheduleDaySelect');
+      const targetDay = daySelect ? daySelect.value : 'ALL';
+
+      if (targetDay === 'ALL') {
+        const idx = TIME_SLOTS.indexOf(slot);
+        if (idx > -1) {
+          if (TIME_SLOTS.length <= 1) {
+            showModal("Debe quedar al menos 1 horario activo.");
+            return;
+          }
+          TIME_SLOTS.splice(idx, 1);
+        } else {
+          TIME_SLOTS = sortSlotsChronologically([...TIME_SLOTS, slot]);
+        }
+      } else {
+        let currentDayArr = Array.isArray(DAILY_TIME_SLOTS[targetDay]) && DAILY_TIME_SLOTS[targetDay].length > 0
+          ? [...DAILY_TIME_SLOTS[targetDay]]
+          : [...TIME_SLOTS];
+
+        const idx = currentDayArr.indexOf(slot);
+        if (idx > -1) {
+          if (currentDayArr.length <= 1) {
+            showModal("Debe quedar al menos 1 horario activo en ese día.");
+            return;
+          }
+          currentDayArr.splice(idx, 1);
+        } else {
+          currentDayArr = sortSlotsChronologically([...currentDayArr, slot]);
+        }
+        DAILY_TIME_SLOTS[targetDay] = currentDayArr;
+      }
+
+      if (selectedTimeSlot === slot) {
+        selectedTimeSlot = null;
+      }
+      renderAdminLists();
+      await persistAdminTimeSlotsImmediate();
+    }
+
+    async function adminResetDayToGeneralSchedule() {
+      const daySelect = document.getElementById('adminScheduleDaySelect');
+      const targetDay = daySelect ? daySelect.value : 'ALL';
+      if (targetDay === 'ALL') return;
+      delete DAILY_TIME_SLOTS[targetDay];
+      renderAdminLists();
+      await persistAdminTimeSlotsImmediate();
     }
 
     async function adminDeleteTimeSlot(slot) {
@@ -2590,6 +2460,7 @@
       }
 
       input.value = '';
+      renderAdminLists();
       await persistAdminTimeSlotsImmediate();
     }
 
@@ -2694,45 +2565,6 @@
       }
     }
 
-    async function testAdminWhatsApp() {
-      const btn = document.getElementById('btnTestWa');
-      const testPhone = (document.getElementById('adminWaTestPhone').value || '').replace(/\D/g, '');
-      if (testPhone.length < 10) {
-        showModal("⚠️ Escribe arriba un número de WhatsApp de 10 dígitos (distinto al celular vinculado de la barbería) para enviarte la prueba.");
-        document.getElementById('adminWaTestPhone').focus();
-        return;
-      }
-
-      const payload = {
-        provider: document.getElementById('adminWaProvider').value,
-        instanceId: document.getElementById('adminWaInstanceId').value.trim(),
-        token: document.getElementById('adminWaToken').value.trim(),
-        webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
-      };
-
-      btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando y enviando...`;
-
-      try {
-        const res = await fetch('/api/admin/test-whatsapp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ whatsappConfig: payload, testPhone })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          showModal(`✅ ¡Configuración guardada y WhatsApp de prueba enviado al ${testPhone}! Revisa tus mensajes.`);
-        } else {
-          showModal(`⚠️ No se pudo enviar el WhatsApp: ${data.error || 'Verifica tu Instance ID (ej. instance198385), Token y que tu instancia en UltraMsg esté en estado Authenticated.'}`);
-        }
-      } catch (e) {
-        showModal("⚠️ Error de conexión con el servidor al probar WhatsApp.");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Guardar y Enviar WhatsApp de Prueba`;
-      }
-    }
-
     async function saveAdminChanges() {
       const btn = document.getElementById('btnSaveAdminAll');
       if (btn) {
@@ -2746,12 +2578,6 @@
           bankName: document.getElementById('adminBankName').value.trim() || 'No configurado',
           accountHolder: document.getElementById('adminBankHolder').value.trim() || 'The Black Lion',
           accountNumber: document.getElementById('adminBankAccount').value.trim() || 'Pendiente por configurar'
-        };
-        const whatsappConfigPayload = {
-          provider: document.getElementById('adminWaProvider').value,
-          instanceId: document.getElementById('adminWaInstanceId').value.trim(),
-          token: document.getElementById('adminWaToken').value.trim(),
-          webhookUrl: document.getElementById('adminWaWebhookUrl').value.trim()
         };
 
         safeStorageSet('blacklion_catalog', JSON.stringify(newCatalog));
@@ -2768,8 +2594,7 @@
             pausedDays: pausedDays,
             bankInfo: BANK_INFO,
             timeSlots: TIME_SLOTS,
-            dailyTimeSlots: DAILY_TIME_SLOTS,
-            whatsappConfig: whatsappConfigPayload
+            dailyTimeSlots: DAILY_TIME_SLOTS
           })
         });
 
