@@ -108,10 +108,19 @@ async function loadFromCloud() {
     const data = await jsonBinRequest('GET', `/v3/b/${JSONBIN_BIN_ID}/latest`);
     if (data && data.record) {
       bookings = data.record.bookings || {};
-      customCatalog = data.record.catalog || null;
+      const loadedCat = data.record.catalog;
+      if (
+        loadedCat &&
+        Array.isArray(loadedCat.services) && loadedCat.services.length > 0 &&
+        Array.isArray(loadedCat.packages) && loadedCat.packages.length > 0
+      ) {
+        customCatalog = loadedCat;
+      } else {
+        customCatalog = null;
+      }
       pausedDays = Array.isArray(data.record.pausedDays) ? data.record.pausedDays : [];
       bankInfo = data.record.bankInfo || null;
-      customTimeSlots = Array.isArray(data.record.timeSlots) ? data.record.timeSlots : null;
+      customTimeSlots = Array.isArray(data.record.timeSlots) && data.record.timeSlots.length > 0 ? data.record.timeSlots : null;
       dailyTimeSlots = (data.record.dailyTimeSlots && typeof data.record.dailyTimeSlots === 'object') ? data.record.dailyTimeSlots : {};
       phoneAttempts = data.record.phoneAttempts || {};
       cleanupExpiredPhoneAttempts();
@@ -391,7 +400,11 @@ app.post('/api/admin/save', async (req, res) => {
   }
   const { catalog, pausedDays: newPaused, bankInfo: newBank, timeSlots: newTimeSlots, dailyTimeSlots: newDailySlots } = req.body || {};
 
-  if (catalog && Array.isArray(catalog.services) && Array.isArray(catalog.packages)) {
+  if (
+    catalog &&
+    Array.isArray(catalog.services) && catalog.services.length > 0 &&
+    Array.isArray(catalog.packages) && catalog.packages.length > 0
+  ) {
     customCatalog = catalog;
     io.emit('catalogUpdated', customCatalog);
   }
@@ -444,8 +457,8 @@ io.on('connection', async (socket) => {
       }
       const exists = bookings[dateRaw].some(item => (typeof item === 'string' ? item : item.slot) === timeSlot);
       if (!exists) {
-        bookings[dateRaw].push({ slot: timeSlot, confirmed: false, createdAt: Date.now() });
-        io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: false });
+        bookings[dateRaw].push({ slot: timeSlot, confirmed: true, createdAt: Date.now() });
+        io.emit('bookingUpdated', { dateRaw, timeSlot, confirmed: true });
         await saveToCloud();
       }
     }
